@@ -2,7 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased / 1.4.4]
+## [1.4.4] - 2026-11-30
+
+### ✨ Features
+
+- **Multi-format presentations, Phase 1.** One profile can now be presented as
+  an Online Portfolio, a **Brief CV** and a **Full CV**, each with independent
+  section inclusion/order and per-item tri-state visibility
+  (`INCLUDE`/`EXCLUDE`/`INHERIT`). New Flyway **V15** migration adds the two
+  presentation tables with an explicit `INHERIT` backfill; existing exports and
+  public pages are unchanged by default (owner preferences never affect PUBLIC
+  exports). New owner-only endpoints: `GET/PUT /api/v1/me/presentation`,
+  `.../sections`, `.../items`, and real PDF preview at
+  `GET|POST /api/v1/me/presentation/preview/{brief|full}` (POST renders an
+  unsaved draft). The admin UI adds a Presentation page with three tabs,
+  section ordering, an item-visibility matrix and a real preview dialog
+  (website = real SSR iframe; Brief/Full = inline PDF from the real generator).
+  Backup/restore round-trips the new config additively; old backups still
+  restore. Tags, presets and relevance remain in later phases.
 
 ### 🐛 Fixes
 
@@ -13,6 +30,13 @@ All notable changes to this project will be documented in this file.
   previous defaults. Non-positive capacities, refill amounts or refill periods
   fall back to those defaults, so a bad value can never produce a zero/unlimited
   bucket or a startup failure.
+
+- **Project form modal no longer gets stuck open** when Save is clicked during
+  its show transition (same Bootstrap race previously fixed for SuccessModal);
+  forced cleanup runs when `hide()` no-ops. Flaky critical-path e2e is now
+  deterministic.
+- The two legacy guest qualification/testimonial endpoints now filter
+  `isVisible` like the public portfolio pages, closing a hidden-content leak.
 
 ## [1.4.3] - 2026-11-27
 
