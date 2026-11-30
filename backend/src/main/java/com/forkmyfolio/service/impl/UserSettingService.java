@@ -7,6 +7,8 @@ import com.forkmyfolio.model.UserSetting;
 import com.forkmyfolio.repository.SettingRepository;
 import com.forkmyfolio.repository.UserSettingRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +32,7 @@ public class UserSettingService {
     /**
      * Gets all global setting definitions.
      */
+    @Cacheable(value = "globalSettings", cacheManager = "localCacheManager")
     public List<Setting> getAllGlobalSettings() {
         return settingRepository.findAll();
     }
@@ -40,6 +43,7 @@ public class UserSettingService {
      * @param user The user for whom to get overrides.
      * @return A map of setting names to their user-specific values.
      */
+    @Cacheable(value = "userSettings", key = "#user.uuid", cacheManager = "localCacheManager")
     public Map<String, String> getUserOverrides(User user) {
         return userSettingRepository.findByUser(user).stream()
                 .collect(Collectors.toMap(UserSetting::getName, UserSetting::getValue));
@@ -52,6 +56,7 @@ public class UserSettingService {
      * @param updates A map of Setting UUID to the new value.
      */
     @Transactional
+    @CacheEvict(value = "userSettings", allEntries = true, cacheManager = "localCacheManager")
     public void updateUserSettings(User user, Map<UUID, String> updates) {
         // 1. Get all global settings to validate UUIDs and get names.
         Map<UUID, Setting> globalSettingsMap = getAllGlobalSettings().stream()

@@ -11,6 +11,8 @@ import com.forkmyfolio.mapper.ProjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.Hibernate;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +30,7 @@ public class ProjectServiceImpl implements ProjectService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "userProjects", key = "#user.uuid", cacheManager = "localCacheManager")
     public List<Project> getProjectsForUser(User user) {
         // The service layer's responsibility is to fetch the domain entities.
         List<Project> projects = projectRepository.findByUserOrderByDisplayOrderAsc(user);
@@ -61,7 +64,10 @@ public class ProjectServiceImpl implements ProjectService {
 
     @Override
     @Transactional
-    @CacheEvict(value = "publicPortfolios", key = "#owner.slug")
+    @Caching(evict = {
+            @CacheEvict(value = "publicPortfolios", key = "#owner.slug"),
+            @CacheEvict(value = "userProjects", allEntries = true, cacheManager = "localCacheManager")
+    })
     public Project createProject(Project project, List<String> keyFeatures, User owner, Set<String> skillNames) {
         // The owner is assigned inside the service so the cache key above is
         // evaluated with the correct owner before the entity is persisted.
@@ -78,7 +84,10 @@ public class ProjectServiceImpl implements ProjectService {
 
     @Override
     @Transactional
-    @CacheEvict(value = "publicPortfolios", key = "#user.slug")
+    @Caching(evict = {
+            @CacheEvict(value = "publicPortfolios", key = "#user.slug"),
+            @CacheEvict(value = "userProjects", allEntries = true, cacheManager = "localCacheManager")
+    })
     public Project updateProject(UUID uuid, Project projectWithUpdates, List<String> keyFeatures, Set<String> skillNames, User user) {
         Project existingProject = findProjectByUuidAndUser(uuid, user); // This also handles permission check
 
@@ -106,7 +115,10 @@ public class ProjectServiceImpl implements ProjectService {
 
     @Override
     @Transactional
-    @CacheEvict(value = "publicPortfolios", key = "#user.slug")
+    @Caching(evict = {
+            @CacheEvict(value = "publicPortfolios", key = "#user.slug"),
+            @CacheEvict(value = "userProjects", allEntries = true, cacheManager = "localCacheManager")
+    })
     public void deleteProject(UUID uuid, User user) {
         Project project = findProjectByUuidAndUser(uuid, user); // Ensures user owns the project before deleting
         projectRepository.delete(project);

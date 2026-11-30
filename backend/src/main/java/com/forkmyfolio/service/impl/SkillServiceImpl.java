@@ -8,6 +8,8 @@ import com.forkmyfolio.repository.SkillRepository;
 import com.forkmyfolio.repository.UserSkillRepository;
 import com.forkmyfolio.service.SkillService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +40,7 @@ public class SkillServiceImpl implements SkillService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "userSkills", key = "#user.uuid", cacheManager = "localCacheManager")
     public List<UserSkill> getAllSkillsForUser(User user) {
         return userSkillRepository.findByUser(user);
     }
@@ -58,6 +61,7 @@ public class SkillServiceImpl implements SkillService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "userSkills", allEntries = true, cacheManager = "localCacheManager")
     public UserSkill addSkillToUser(User user, Skill skillDetails, UserSkill userSkillDetails) {
         // FIX: Delegate to the new findOrCreateSkill method to reduce duplication.
         Skill skill = findOrCreateSkill(skillDetails);
@@ -76,6 +80,7 @@ public class SkillServiceImpl implements SkillService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "userSkills", allEntries = true, cacheManager = "localCacheManager")
     public UserSkill updateSkillForUser(UUID userSkillUuid, UserSkill userSkillUpdates, User user) {
         UserSkill existingUserSkill = getSkillForUser(user, userSkillUuid); // This re-uses the permission check
         existingUserSkill.setLevel(userSkillUpdates.getLevel());
@@ -86,6 +91,7 @@ public class SkillServiceImpl implements SkillService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "userSkills", allEntries = true, cacheManager = "localCacheManager")
     public void removeSkillFromUser(UUID userSkillUuid, User user) {
         UserSkill userSkill = getSkillForUser(user, userSkillUuid);
         userSkillRepository.delete(userSkill);

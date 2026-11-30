@@ -7,6 +7,7 @@ import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +34,7 @@ public class SettingServiceImpl implements SettingService {
 
     @Override
     @Transactional
+    @CacheEvict(value = { "globalSettings", "userSettings" }, allEntries = true, cacheManager = "localCacheManager")
     public List<Setting> updateSettings(Map<UUID, String> settingsToUpdate) {
         List<UUID> uuids = settingsToUpdate.keySet().stream().toList();
         List<Setting> settingsToModify = settingRepository.findByUuidIn(uuids);

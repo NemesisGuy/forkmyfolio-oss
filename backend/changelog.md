@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.5] - 2026-11-30
+
+### ⚡ Performance
+
+- **Owner-facing reads are cached in-process.** `/me/projects`, `/me/skills`,
+  `/me/settings` and the global settings list no longer re-query MySQL on every
+  request. A dedicated `localCacheManager` stores the read models in memory
+  (the Redis cache cannot serialize JPA entities with lazy relations); all
+  create/update/delete paths evict the affected cache, so saves stay visible
+  immediately. DEV open-loop: 200 req/s at p95 **14 ms** and 400 req/s at p95
+  **15 ms**, 0 errors. Backend 523/523 and full e2e green.
+
 ## [1.4.4] - 2026-11-30
 
 ### ✨ Features
