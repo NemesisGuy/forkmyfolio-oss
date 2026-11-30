@@ -65,6 +65,23 @@
           </div>
         </div>
 
+        <!-- Multi-format presentation (Phase 1): entry point to the real
+             Website / Brief CV / Full CV previews and their configuration. -->
+        <div class="col-md-6 col-lg-4 animate-fade-in-up" style="animation-delay: 0.45s;">
+          <div class="card h-100 glass-card interactive-card-lift interactive-card-shadow-primary">
+            <div class="card-body d-flex flex-column text-center p-4">
+              <div class="mb-3"><LayoutTemplate class="display-4 text-primary" /></div>
+              <h5 class="card-title glass-title">Preview presentations</h5>
+              <p class="card-text glass-subtitle small flex-grow-1">Configure and preview your
+                Website, Brief CV and Full CV — each format keeps its own content and order.</p>
+              <router-link :to="{ name: 'my-presentation', params: { slug: currentSlug } }"
+                           class="btn btn-primary mt-auto interactive-lift">
+                Manage Presentations
+              </router-link>
+            </div>
+          </div>
+        </div>
+
         <!-- Cover Letter Card (Phase 0.19): shown only when the owner's
              export.coverletter.mode setting is SEPARATE (PRV-1: the file is
              owner-only, so the tile must never appear otherwise).
@@ -105,7 +122,7 @@
 
 <script setup lang="ts">
 import {computed, onMounted, ref} from 'vue';
-import { FileText, FileCode, UserCircle, FileSignature } from 'lucide-vue-next';
+import { FileText, FileCode, UserCircle, FileSignature, LayoutTemplate } from 'lucide-vue-next';
 import {authService} from '@/services/authService';
 import {
   downloadCoverLetterBySlug,

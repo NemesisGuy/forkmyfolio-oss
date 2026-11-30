@@ -41,6 +41,23 @@ public interface PortfolioPdfTemplate {
             throws IOException, DocumentException;
 
     /**
+     * Phase 1 (multi-format profiles): ordered rendering seam. The default
+     * delegates to the legacy 3-argument method, so the three legacy templates
+     * (Classic/Modern/Elegance) keep their canonical order (D7) and every
+     * default export is byte-identical. Shared/theme templates override this
+     * to dispatch through {@link TemplateSupport#renderSections}.
+     *
+     * @param document     the already-open document.
+     * @param context      shared fonts/resources.
+     * @param data         the resolved (already filtered) portfolio data.
+     * @param sectionOrder requested section order; never null.
+     */
+    default void generate(Document document, PdfGenerationService.PdfContext context,
+            PortfolioData data, List<String> sectionOrder) throws IOException, DocumentException {
+        generate(document, context, data);
+    }
+
+    /**
      * Phase 7.4 (§8): single source of truth for grouping skills into
      * category sections for rendering, mirroring the Markdown export
      * (categories in encounter order; uncategorised skills pooled under

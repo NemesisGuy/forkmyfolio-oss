@@ -17,6 +17,7 @@ public class BackupServiceImpl implements BackupService {
         private final UserService userService;
         private final com.forkmyfolio.repository.UserRepository userRepository;
         private final com.forkmyfolio.repository.SkillRepository skillRepository;
+        private final com.forkmyfolio.service.PresentationConfigService presentationConfigService;
 
         @Override
         @Transactional(readOnly = true)
@@ -63,6 +64,9 @@ public class BackupServiceImpl implements BackupService {
                                 .settings(user.getUserSettings() == null
                                         ? new ArrayList<>()
                                         : new ArrayList<>(user.getUserSettings()))
+                                // Phase 1: round-trip the per-format presentation
+                                // config so previews/exports survive a restore.
+                                .presentation(presentationConfigService.exportPresentationData(user))
                                 .build();
                 initializePortfolioBackup(backup);
                 return backup;

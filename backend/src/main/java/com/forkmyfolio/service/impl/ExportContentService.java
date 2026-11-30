@@ -18,7 +18,9 @@ import com.forkmyfolio.repository.ProjectRepository;
 import com.forkmyfolio.repository.QualificationRepository;
 import com.forkmyfolio.repository.UserSettingRepository;
 import com.forkmyfolio.service.pdf.ExportPreferences;
+import com.forkmyfolio.service.pdf.ItemVisibilityResolver;
 import com.forkmyfolio.service.pdf.PortfolioData;
+import com.forkmyfolio.service.pdf.PresentationContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -212,6 +214,104 @@ public class ExportContentService {
                 // letter by default (PRV-1).
                 profile.getCoverLetterTemplate(),
                 coverLetterMode);
+    }
+
+    /**
+     * Phase 1: content selection with an owner-resolved presentation config.
+     * The two-argument method remains the single source of truth for PUBLIC
+     * exports and for every untouched caller; a PUBLIC request or a DEFAULT
+     * context delegates straight to it, so existing bytes are unchanged.
+     *
+     * <p>
+     * PRV-1: owner presentation config is NEVER consulted for PUBLIC exports.
+     */
+    @Transactional
+    public PortfolioData buildExportData(User owner, ExportVisibility visibility, PresentationContext context) {
+        if (visibility == ExportVisibility.PUBLIC || context == null || context.isDefault()) {
+            return buildExportData(owner, visibility);
+        }
+
+        PortfolioProfile profile = portfolioProfileRepository.findByUser(owner)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Portfolio profile not found for user: " + owner.getEmail()));
+
+        ExportPreferences base = ExportPreferences.fromUserSettings(loadExportSettingOverrides(owner));
+        ExportPreferences prefs = new ExportPreferences(
+                context.mode() == null ? base.mode() : context.mode(),
+                context.isSectionIncluded("summary"),
+                context.isSectionIncluded("experience"),
+                context.isSectionIncluded("projects"),
+                context.isSectionIncluded("skills"),
+                context.isSectionIncluded("qualifications"),
+                context.isSectionIncluded("testimonials"),
+                context.isSectionIncluded("contact"),
+                base.coverLetterMode());
+
+        List<Experience> experiences = ExperienceOrdering.sort(selectWithPresentation(
+                experienceRepository.findByUserOrderByDisplayOrderAsc(owner),
+                prefs.experience(), "experience", "EXPERIENCE",
+                Experience::getUuid, Experience::isVisible, context));
+        List<Project> projects = selectWithPresentation(
+                projectRepository.findByUserOrderByDisplayOrderAsc(owner),
+                prefs.projects(), "projects", "PROJECT",
+                Project::getUuid, Project::isVisible, context);
+        List<Qualification> qualifications = selectWithPresentation(
+                qualificationRepository.findByUserOrderByCompletionYearDescStartYearDesc(owner),
+                prefs.qualifications(), "qualifications", "QUALIFICATION",
+                Qualification::getUuid, Qualification::isVisible, context);
+
+        List<Skill> skills = prefs.skills()
+                ? owner.getUserSkills().stream()
+                        .filter(userSkill -> ItemVisibilityResolver.include(
+                                context, "USERSKILL", userSkill.getUuid(), userSkill.isVisible()))
+                        .map(userSkill -> {
+                            Skill globalSkill = userSkill.getSkill();
+                            Skill exportSkill = new Skill();
+                            exportSkill.setName(globalSkill.getName());
+                            exportSkill.setCategory(globalSkill.getCategory());
+                            exportSkill.setIcon(globalSkill.getIcon());
+                            exportSkill.setLevel(userSkill.getLevel());
+                            exportSkill.setDescription(userSkill.getDescription());
+                            exportSkill.setVisible(userSkill.isVisible());
+                            return exportSkill;
+                        })
+                        .collect(Collectors.toList())
+                : List.of();
+
+        List<Testimonial> testimonials = prefs.testimonials()
+                ? owner.getTestimonials().stream()
+                        .filter(testimonial -> ItemVisibilityResolver.include(
+                                context, "TESTIMONIAL", testimonial.getUuid(), testimonial.isVisible()))
+                        .collect(Collectors.toList())
+                : List.of();
+
+        String contactEmail;
+        if (!prefs.contact()) {
+            contactEmail = "";
+        } else {
+            contactEmail = profile.getPublicEmail() != null && !profile.getPublicEmail().isBlank()
+                    ? profile.getPublicEmail()
+                    : owner.getEmail();
+        }
+
+        return new PortfolioData(
+                profile, experiences, qualifications, projects, skills, testimonials,
+                contactEmail, prefs.summary(), prefs.contact(), prefs.mode(),
+                owner.getProfileImageUrl(), profile.getCoverLetterTemplate(), prefs.coverLetterMode());
+    }
+
+    /** Applies section toggle AND tri-state item resolution (D1/D2/D3). */
+    private <T> List<T> selectWithPresentation(List<T> items, boolean sectionEnabled,
+            String sectionName, String itemType, java.util.function.Function<T, java.util.UUID> uuidOf,
+            java.util.function.Function<T, Boolean> visibleOf, PresentationContext context) {
+        if (!sectionEnabled) {
+            log.debug("Export section '{}' disabled by presentation config", sectionName);
+            return List.of();
+        }
+        return items.stream()
+                .filter(item -> ItemVisibilityResolver.include(context, itemType, uuidOf.apply(item),
+                        Boolean.TRUE.equals(visibleOf.apply(item))))
+                .collect(Collectors.toList());
     }
 
     /**

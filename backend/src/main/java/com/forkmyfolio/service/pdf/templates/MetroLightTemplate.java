@@ -10,6 +10,7 @@ import org.openpdf.text.pdf.PdfPageEventHelper;
 import java.awt.Color;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.List;
 
 /**
  * Phase 8 (8.2): "Metro Light" — the print-safe replacement for the retired
@@ -87,6 +88,18 @@ public class MetroLightTemplate implements PortfolioPdfTemplate {
         TemplateSupport.renderSkillsSection(document, theme, data);
         TemplateSupport.renderQualificationsSection(document, theme, data);
         TemplateSupport.renderTestimonialsSection(document, theme, data);
+        TemplateSupport.renderFooter(document, theme);
+    }
+
+    @Override
+    public void generate(Document document, PdfGenerationService.PdfContext ctx, PortfolioData data,
+            List<String> sectionOrder) throws IOException, DocumentException {
+        TemplateSupport.Theme theme = new TemplateSupport.Theme(
+                headingFont, bodyItalicFont, headingFont, headingFont, bodyItalicFont, bodyFont, bodyFont,
+                TEXT_COLOR, SUBTLE_COLOR, ACCENT_COLOR, true, 1.3f);
+        TemplateSupport.renderHeader(document, theme, data);
+        TemplateSupport.renderProfileImage(document, data, 90);
+        TemplateSupport.renderSections(document, theme, data, sectionOrder);
         TemplateSupport.renderFooter(document, theme);
     }
 

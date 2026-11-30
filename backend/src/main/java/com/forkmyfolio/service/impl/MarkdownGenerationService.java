@@ -3,6 +3,7 @@ package com.forkmyfolio.service.impl;
 import com.forkmyfolio.model.*;
 import com.forkmyfolio.model.enums.ExportVisibility;
 import com.forkmyfolio.service.pdf.PortfolioData;
+import com.forkmyfolio.service.pdf.PresentationContext;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -66,15 +67,42 @@ public class MarkdownGenerationService {
         return new MarkdownFile(markdownContent.getBytes(StandardCharsets.UTF_8), filename);
     }
 
+    /**
+     * Phase 1: matching overload carrying an owner-resolved presentation
+     * context. PUBLIC exports (and default contexts) use the untouched path
+     * below — owner presentation config is never applied to public output.
+     */
+    @Transactional(readOnly = true)
+    public MarkdownFile generatePortfolioMarkdown(User user, ExportVisibility visibility,
+            PresentationContext context) {
+        log.info("Starting Markdown generation process for user '{}' [visibility={}, format={}]",
+                user.getSlug(), visibility, context == null ? "n/a" : context.format());
+
+        PortfolioData portfolioData = exportContentService.buildExportData(user, visibility, context);
+        String markdownContent = buildMarkdown(portfolioData,
+                context == null || context.isDefault() ? null : context.effectiveSectionOrder());
+        String filename = String.format("%s%s-Portfolio-%s.md",
+                user.getFirstName(), user.getLastName(),
+                LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE));
+        log.info("Markdown generation complete. Final content length: {} characters.", markdownContent.length());
+        return new MarkdownFile(markdownContent.getBytes(StandardCharsets.UTF_8), filename);
+    }
+
     private String buildMarkdown(PortfolioData data) {
+        return buildMarkdown(data, null);
+    }
+
+    /**
+     * Renders body sections in the requested order. With a null/canonical
+     * order the emitted bytes are identical to the historical builder.
+     */
+    private String buildMarkdown(PortfolioData data, List<String> sectionOrder) {
         StringBuilder md = new StringBuilder();
         PortfolioProfile profile = data.profile();
         User user = profile.getUser();
-        // Phase 8.3: the concise-resume flag resolved by the shared
-        // selection engine (owner preference; PUBLIC exports are always FULL).
         boolean brief = data.exportMode() == com.forkmyfolio.model.enums.ExportMode.BRIEF;
 
-        // --- Header ---
+        // --- Header (contact stays here; see D7) ---
         md.append("# ").append(user.getFirstName()).append(" ").append(user.getLastName()).append("\n");
         if (profile.getHeadline() != null && !profile.getHeadline().isBlank()) {
             md.append("> ").append(profile.getHeadline()).append("\n\n");
@@ -82,65 +110,66 @@ public class MarkdownGenerationService {
         appendContactInfo(md, data);
         md.append("\n---\n\n");
 
-        // --- About Me ---
-        // Phase 8 (PRV-1): honours the profile's own public section toggle
-        // for public exports; owner exports honour the owner's export
-        // summary toggle (data.includeSummary()).
-        if (data.includeSummary() && profile.getSummary() != null && !profile.getSummary().isBlank()) {
-            md.append("## 📖 About Me\n\n");
-            md.append(profile.getSummary()).append("\n\n---\n\n");
+        List<String> sections = sectionOrder == null || sectionOrder.isEmpty()
+                ? PresentationContext.CANONICAL_SECTION_ORDER
+                : sectionOrder;
+        for (String key : sections) {
+            switch (key) {
+                case "summary" -> {
+                    if (data.includeSummary() && profile.getSummary() != null && !profile.getSummary().isBlank()) {
+                        md.append("## 📖 About Me\n\n");
+                        md.append(profile.getSummary()).append("\n\n---\n\n");
+                    }
+                }
+                case "experience" -> {
+                    if (!data.experiences().isEmpty()) {
+                        md.append("## 💼 Experience\n\n");
+                        data.experiences().forEach(exp -> appendExperience(md, exp, brief));
+                        md.append("---\n\n");
+                    }
+                }
+                case "projects" -> {
+                    if (!data.projects().isEmpty()) {
+                        md.append("## 🚀 Projects\n\n");
+                        data.projects().forEach(proj -> appendProject(md, proj, brief));
+                        md.append("---\n\n");
+                    }
+                }
+                case "skills" -> {
+                    if (!data.skills().isEmpty()) {
+                        md.append("## 🛠️ Skills & Technologies\n\n");
+                        appendSkills(md, data.skills());
+                        md.append("---\n\n");
+                    }
+                }
+                case "qualifications" -> {
+                    if (!data.qualifications().isEmpty()) {
+                        md.append("## 🎓 Qualifications & Education\n\n");
+                        data.qualifications().forEach(qual -> appendQualification(md, qual, brief));
+                        md.append("---\n\n");
+                    }
+                }
+                case "testimonials" -> {
+                    if (!data.testimonials().isEmpty()) {
+                        md.append("## 💬 Testimonials\n\n");
+                        List<Testimonial> testimonials = brief
+                                ? data.testimonials().stream().limit(3).collect(Collectors.toList())
+                                : data.testimonials();
+                        testimonials.forEach(testimonial -> appendTestimonial(md, testimonial));
+                        md.append("---\n\n");
+                    }
+                }
+                // "contact" is already in the header; unknown keys are ignored.
+                default -> {
+                }
+            }
         }
 
-        // --- Experience ---
-        if (!data.experiences().isEmpty()) {
-            md.append("## 💼 Experience\n\n");
-            data.experiences().forEach(exp -> appendExperience(md, exp, brief));
-            md.append("---\n\n");
-        }
-
-        // --- Projects ---
-        if (!data.projects().isEmpty()) {
-            md.append("## 🚀 Projects\n\n");
-            data.projects().forEach(proj -> appendProject(md, proj, brief));
-            md.append("---\n\n");
-        }
-
-        // --- Skills ---
-        if (!data.skills().isEmpty()) {
-            md.append("## 🛠️ Skills & Technologies\n\n");
-            appendSkills(md, data.skills());
-            md.append("---\n\n");
-        }
-
-        // --- Qualifications ---
-        if (!data.qualifications().isEmpty()) {
-            md.append("## 🎓 Qualifications & Education\n\n");
-            data.qualifications().forEach(qual -> appendQualification(md, qual, brief));
-            md.append("---\n\n");
-        }
-
-        // --- Testimonials (Phase 8.3) ---
-        if (!data.testimonials().isEmpty()) {
-            md.append("## 💬 Testimonials\n\n");
-            List<Testimonial> testimonials = brief
-                    ? data.testimonials().stream().limit(3).collect(Collectors.toList())
-                    : data.testimonials();
-            testimonials.forEach(testimonial -> appendTestimonial(md, testimonial));
-            md.append("---\n\n");
-        }
-
-        // --- Cover Letter (Phase 0.19) ---
-        // Owner preference only: rendered when the cover letter mode is
-        // IN_PDF and the owner wrote text. PUBLIC exports always carry mode
-        // OFF (ExportContentService defaults), so visitors can never
-        // receive it. No recipient context exists in the Markdown pipeline,
-        // so {{company}}/{{role}} placeholders are emitted as written —
-        // the owner can refine them in the Markdown file itself.
+        // --- Cover Letter (Phase 0.19): always last ---
         if (data.includeCoverLetter()) {
             md.append("## ✉️ Cover Letter\n\n");
             md.append(data.coverLetterTemplate().trim()).append("\n\n---\n\n");
         }
-
         return md.toString();
     }
 

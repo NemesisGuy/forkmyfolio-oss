@@ -7,6 +7,7 @@ import com.forkmyfolio.model.enums.ExportVisibility;
 import com.forkmyfolio.repository.SettingRepository;
 import com.forkmyfolio.service.UserService;
 import com.forkmyfolio.service.pdf.PortfolioData;
+import com.forkmyfolio.service.pdf.PresentationContext;
 import com.forkmyfolio.service.pdf.templates.*;
 import org.openpdf.text.Document;
 import org.openpdf.text.DocumentException;
@@ -161,7 +162,31 @@ public class PdfGenerationService {
      */
     @Transactional(readOnly = true)
     public PdfFile generatePortfolioPdf(User user, String templateName, ExportVisibility visibility,
-            String company, String role) {        // The user object passed in is detached. We must fetch a fresh, fully-initialized
+            String company, String role) {
+        return generate(user, visibility, null, company, role);
+    }
+
+    /**
+     * Phase 1: preview/download overload carrying an owner-resolved
+     * {@link PresentationContext}. The 2-argument visibility contract is
+     * unchanged; PUBLIC exports IGNORE the context in the content service
+     * (PRV-1). The context is only ever produced for the authenticated owner.
+     */
+    @Transactional(readOnly = true)
+    public PdfFile generatePortfolioPdf(User user, ExportVisibility visibility, PresentationContext context) {
+        return generate(user, visibility, context, null, null);
+    }
+
+    /** Phase 1: same overload with optional cover-letter recipient placeholders. */
+    @Transactional(readOnly = true)
+    public PdfFile generatePortfolioPdf(User user, String templateName, ExportVisibility visibility,
+            PresentationContext context, String company, String role) {
+        return generate(user, visibility, context, company, role);
+    }
+
+    private PdfFile generate(User user, ExportVisibility visibility, PresentationContext context,
+            String company, String role) {
+        // The user object passed in is detached. We must fetch a fresh, fully-initialized
         // user within this transaction to avoid LazyInitializationException on collections like 'userSettings'.
         User freshUser = userService.findBySlugWithAllPortfolioData(user.getSlug())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with slug: " + user.getSlug()));
@@ -169,6 +194,14 @@ public class PdfGenerationService {
         // The templateName parameter is now ignored in favor of settings.
         // This ensures the user's chosen default is always respected for their portfolio.
         String effectiveTemplateName = resolveTemplateName(freshUser);
+        // Phase 1: a per-format presentation template override wins when the
+        // owner configured one; an empty/missing value keeps the historical
+        // per-user/global resolution (and therefore byte-identical output).
+        if (context != null && context.pdfTemplateOverride() != null
+                && !context.pdfTemplateOverride().isBlank()
+                && templates.containsKey(context.pdfTemplateOverride().toLowerCase())) {
+            effectiveTemplateName = context.pdfTemplateOverride().toLowerCase();
+        }
 
         log.info("Starting PDF generation process for user '{}' with effective template: {}", freshUser.getSlug(), effectiveTemplateName);
 
@@ -176,7 +209,11 @@ public class PdfGenerationService {
         // ExportContentService - the requested visibility contract (PUBLIC =
         // exactly the public portfolio pages' filters; OWNER = the owner's
         // own hidden content) is enforced there, never here.
-        PortfolioData portfolioData = exportContentService.buildExportData(freshUser, visibility);
+        // Keep the historical 2-argument call for every pre-Phase-1 caller;
+        // only a real presentation context takes the new overload.
+        PortfolioData portfolioData = context == null
+                ? exportContentService.buildExportData(freshUser, visibility)
+                : exportContentService.buildExportData(freshUser, visibility, context);
 
         log.info("Generating PDF for user: {}", freshUser.getEmail());
 
@@ -229,7 +266,14 @@ public class PdfGenerationService {
                     document.newPage();
                 }
             }
-            template.generate(document, ctx, portfolioData);
+            // Phase 1: non-default section order is dispatched through the
+            // ordered template seam; the default path is the untouched legacy
+            // call, so existing downloads stay byte-for-byte identical.
+            if (context != null && !context.isDefault()) {
+                template.generate(document, ctx, portfolioData, context.effectiveSectionOrder());
+            } else {
+                template.generate(document, ctx, portfolioData);
+            }
         } catch (IOException | DocumentException e) {
             log.error("Failed to load fonts or other resources for PDF generation. Aborting.", e);
             throw new RuntimeException("Failed to generate PDF due to a resource loading issue.", e);

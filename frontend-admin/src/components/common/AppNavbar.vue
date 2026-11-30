@@ -207,6 +207,14 @@
                 </li>
                 <li v-if="!isGuest">
                   <router-link
+                    :to="{ name: 'my-presentation', params: { slug: currentUser.slug } }"
+                    class="dropdown-item"
+                    @click="handleUserMenuClick(currentUser.slug)">
+                    <LayoutTemplate class="me-2" />Presentation
+                  </router-link>
+                </li>
+                <li v-if="!isGuest">
+                  <router-link
                     :to="{ name: 'job-tracker', params: { slug: currentUser.slug } }"
                     class="dropdown-item"
                     @click="handleUserMenuClick(currentUser.slug)">
@@ -264,7 +272,7 @@
 <script setup lang="ts">
 import {computed, ref, watch} from 'vue';
 import {useRoute, useRouter} from 'vue-router';
-import {MessageCircle, UserCircle, LayoutDashboard, IdCard, Ticket, Home, SlidersHorizontal, FileText, Download, Briefcase, BarChart3, LogOut} from 'lucide-vue-next';
+import {MessageCircle, UserCircle, LayoutDashboard, IdCard, Ticket, Home, SlidersHorizontal, FileText, Download, Briefcase, BarChart3, LayoutTemplate, LogOut} from 'lucide-vue-next';
 import {authService} from '@/services/authService.js';
 import {useTheme} from '@/services/themeService.js';
 import {settingsService} from '@/services/settingsService.js';

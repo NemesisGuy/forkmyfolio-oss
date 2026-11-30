@@ -39,4 +39,11 @@ public class PortfolioBackupDto {
      */
     @Schema(description = "The user's per-user setting overrides (e.g. section visibility). Absent in legacy backups.")
     private List<UserSettingDto> settings;
+
+    /**
+     * Phase 1: additive per-format presentation configuration. Absent in
+     * legacy backups (null) — the backup format version range is unchanged.
+     */
+    @Schema(description = "Optional per-format presentation configuration. Absent in legacy backups.")
+    private PresentationBackupDto presentation;
 }

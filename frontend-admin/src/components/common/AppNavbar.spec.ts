@@ -63,7 +63,7 @@ vi.mock('@/services/messageNotificationService.js', () => ({
 // anchors so dropdown item text stays assertable.
 const ROUTE_NAMES = [
   'home', 'dashboard', 'profile', 'my-guest-passes', 'portfolio-home',
-  'display-settings', 'pdf-settings', 'export-settings', 'job-tracker',
+  'display-settings', 'pdf-settings', 'export-settings', 'my-presentation', 'job-tracker',
   'analytics', 'user-messages', 'contact', 'projects-public', 'skills-public',
   'experience-public', 'testimonials-public', 'qualifications-public',
 ];
@@ -100,6 +100,7 @@ const OWNER_ONLY_ITEMS = [
   'Display Settings',
   'PDF Settings',
   'Export Settings',
+  'Presentation',
   'Job Applications',
   'Analytics',
 ];

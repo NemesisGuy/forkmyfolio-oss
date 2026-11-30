@@ -153,6 +153,21 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
     }
 
     /**
+     * Phase 1: {@link BadRequestException} already declares
+     * {@code @ResponseStatus(BAD_REQUEST)}, but the generic
+     * {@code Exception} handler below previously swallowed it and produced a
+     * 500. Map it explicitly so client errors (including the presentation
+     * IDOR/validation guard) are reported honestly as 400.
+     */
+    @ExceptionHandler(BadRequestException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiResponseWrapper<Object> handleBadRequest(BadRequestException ex) {
+        log.warn("Bad request: {}", ex.getMessage());
+        List<FieldErrorDto> errors = List.of(new FieldErrorDto("parameter", ex.getMessage()));
+        return new ApiResponseWrapper<>(errors, "invalid_argument");
+    }
+
+    /**
      * Handles attempts to register or create a resource with an email/identifier
      * that already exists (Phase 7.4: duplicates are a client error, not a
      * server error — previously fell through to the generic 500 handler).

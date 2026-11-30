@@ -215,6 +215,22 @@ const routes = [
     meta: {requiresAuth: true},
   },
   {
+    // Phase 1 multi-format presentation. The parent owns the three panels and
+    // all unsaved state; the children are thin named tab routes so a tab is a
+    // real, linkable location (and so every template name resolves).
+    path: '/:slug/manage/presentation',
+    name: 'my-presentation',
+    component: () => import('@/views/user/UserPresentationPage.vue'),
+    props: true,
+    redirect: {name: 'presentation-website'},
+    meta: {requiresAuth: true},
+    children: [
+      {path: 'website', name: 'presentation-website', component: {render: () => null}},
+      {path: 'brief', name: 'presentation-brief', component: {render: () => null}},
+      {path: 'full', name: 'presentation-full', component: {render: () => null}},
+    ],
+  },
+  {
     path: '/:slug/manage/analytics',
     name: 'analytics',
     component: () => import('@/views/user/UserAnalytics.vue'),

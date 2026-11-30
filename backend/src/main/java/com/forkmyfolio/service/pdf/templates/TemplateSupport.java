@@ -12,6 +12,7 @@ import com.forkmyfolio.model.Testimonial;
 import com.forkmyfolio.model.User;
 import com.forkmyfolio.model.enums.ExportMode;
 import com.forkmyfolio.service.pdf.PortfolioData;
+import com.forkmyfolio.service.pdf.PresentationContext;
 import org.openpdf.text.Chunk;
 import org.openpdf.text.Document;
 import org.openpdf.text.DocumentException;
@@ -581,6 +582,45 @@ public final class TemplateSupport {
                 attributionLine.setIndentationLeft(12);
                 attributionLine.setSpacingAfter(6);
                 doc.add(attributionLine);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Phase 1: ordered section dispatcher (shared/theme templates only)
+    // ------------------------------------------------------------------
+
+    /**
+     * Renders the body sections in the owner's configured order. Every block
+     * is an EXISTING block method — no second exporter and no new rendering
+     * logic. Unknown keys are skipped; the header (which carries contact
+     * details) and the footer stay in place (D7 limitation, documented).
+     *
+     * <p>The canonical order used when no order is supplied reproduces the
+     * historical block sequence exactly, so the shared templates remain
+     * byte-identical by default.
+     */
+    public static void renderSections(Document doc, Theme theme, PortfolioData data, List<String> order)
+            throws DocumentException {
+        List<String> sections = order == null || order.isEmpty()
+                ? PresentationContext.CANONICAL_SECTION_ORDER
+                : order;
+        for (String key : sections) {
+            if (key == null) {
+                continue;
+            }
+            switch (key) {
+                case "summary" -> renderSummary(doc, theme, data);
+                case "experience" -> renderExperienceSection(doc, theme, data);
+                case "projects" -> renderProjectsSection(doc, theme, data);
+                case "skills" -> renderSkillsSection(doc, theme, data);
+                case "qualifications" -> renderQualificationsSection(doc, theme, data);
+                case "testimonials" -> renderTestimonialsSection(doc, theme, data);
+                // "contact" is rendered inside renderHeader; moving it would
+                // change the document identity, so it is intentionally a no-op.
+                default -> {
+                    // Unknown/malformed keys never fail a render.
+                }
             }
         }
     }

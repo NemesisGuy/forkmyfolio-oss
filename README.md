@@ -160,6 +160,7 @@ is missing.
 | `APP_CORS_ALLOWED_ORIGINS` | Comma-separated origins allowed by the browser-facing CORS policy |
 | `APP_COOKIE_SECURE` | Set `true` behind HTTPS, `false` for plain-HTTP local validation |
 | `APP_COOKIE_SAMESITE`, `APP_SECURITY_COOKIE_DOMAIN` | Cookie hardening for detached/cross-site deployments |
+| `APP_RATELIMIT_*` | Optional numeric budgets for the backend rate limiter (guest/auth general, download, analytics capacities and refill periods). Defaults are unchanged from the hardcoded limits; invalid/non-positive values fall back to the defaults. Names and defaults are in `.env.example`. |
 | `ANALYTICS_ENCRYPTION_KEY` | AES-256-GCM key, Base64, exactly 32 bytes (`openssl rand -base64 32`). Encrypts stored analytics provider credentials. **Rotating it invalidates stored analytics credentials.** |
 | `NUXT_PUBLIC_INDEXABLE` | `true` allows search-engine crawling of public sites; `false` for private deployments |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | Backend OAuth2 registrations. Their API handlers exist, but the SPA does **not** render buttons for these ids — they remain backend-only UI-wise unless a frontend provider descriptor is added. Register the callback URL with the provider out-of-band; the built-in defaults point at localhost. |

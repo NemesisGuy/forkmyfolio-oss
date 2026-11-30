@@ -98,14 +98,22 @@ public class PortfolioServiceImpl implements PortfolioService {
         @Transactional(readOnly = true)
         public List<Qualification> getPublicQualificationsBySlug(String slug) {
                 User user = getPublicPortfolioUserBySlug(slug);
-                return List.copyOf(user.getQualifications());
+                // Phase 1 (audit risk 8): these legacy guest endpoints were the
+                // only public surfaces that never filtered the master `visible`
+                // flag. Apply the SAME rule the aggregate page and exports use
+                // BEFORE any tri-state presentation work is layered on top.
+                return user.getQualifications().stream()
+                                .filter(Qualification::isVisible)
+                                .collect(Collectors.toList());
         }
 
         @Override
         @Transactional(readOnly = true)
         public List<Testimonial> getPublicTestimonialsBySlug(String slug) {
                 User user = getPublicPortfolioUserBySlug(slug);
-                return List.copyOf(user.getTestimonials());
+                return user.getTestimonials().stream()
+                                .filter(Testimonial::isVisible)
+                                .collect(Collectors.toList());
         }
 
         @Override

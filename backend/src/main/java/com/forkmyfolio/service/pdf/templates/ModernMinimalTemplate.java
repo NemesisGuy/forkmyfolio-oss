@@ -9,6 +9,7 @@ import org.openpdf.text.pdf.PdfPageEventHelper;
 
 import java.awt.Color;
 import java.io.IOException;
+import java.util.List;
 
 /**
  * Phase 8 (8.2): "Modern Minimal" — whitespace-driven single-column layout:
@@ -80,6 +81,17 @@ public class ModernMinimalTemplate implements PortfolioPdfTemplate {
         TemplateSupport.renderSkillsSection(document, theme, data);
         TemplateSupport.renderQualificationsSection(document, theme, data);
         TemplateSupport.renderTestimonialsSection(document, theme, data);
+        TemplateSupport.renderFooter(document, theme);
+    }
+
+    @Override
+    public void generate(Document document, PdfGenerationService.PdfContext ctx, PortfolioData data,
+            List<String> sectionOrder) throws IOException, DocumentException {
+        TemplateSupport.Theme theme = new TemplateSupport.Theme(
+                helveticaBold, helveticaOblique, helveticaBold, helveticaBold, helveticaOblique, helvetica, helvetica,
+                TEXT_COLOR, SUBTLE_COLOR, ACCENT_COLOR, true, 1.45f);
+        TemplateSupport.renderHeader(document, theme, data);
+        TemplateSupport.renderSections(document, theme, data, sectionOrder);
         TemplateSupport.renderFooter(document, theme);
     }
 }

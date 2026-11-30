@@ -45,6 +45,7 @@ const LINK_NAMES_HISTORY = [
   'my-projects', 'my-skills', 'my-experience', 'my-testimonials',
   'my-qualifications', 'my-backup', 'my-data-exports', 'my-guest-passes',
   'user-messages', 'display-settings', 'pdf-settings', 'export-settings',
+  'my-presentation', 'presentation-website', 'presentation-brief', 'presentation-full',
   // UAT-5 fix: previously referenced but never registered
   'job-tracker',
   // Admin surfaces
@@ -79,6 +80,21 @@ describe('router route-name registration (UAT-5 regression)', () => {
     expect(routerProduction.hasRoute('job-tracker')).toBe(true);
     const resolved = routerProduction.resolve({ name: 'job-tracker', params: DEMO_SLUG_PARAM });
     expect(resolved.path).toBe('/demo-user/manage/job-tracker');
+  });
+
+  it('registers the presentation page and its three named tab children', () => {
+    expect(routerProduction.hasRoute('my-presentation')).toBe(true);
+    expect(routerProduction.resolve({ name: 'my-presentation', params: DEMO_SLUG_PARAM }).path)
+      .toBe('/demo-user/manage/presentation');
+    const expectedTabs: Array<[string, string]> = [
+      ['presentation-website', '/demo-user/manage/presentation/website'],
+      ['presentation-brief', '/demo-user/manage/presentation/brief'],
+      ['presentation-full', '/demo-user/manage/presentation/full'],
+    ];
+    for (const [name, path] of expectedTabs) {
+      expect(routerProduction.hasRoute(name), `${name} registered`).toBe(true);
+      expect(routerProduction.resolve({ name, params: DEMO_SLUG_PARAM }).path).toBe(path);
+    }
   });
 
   it('previously-referenced dead names are NOT re-registrable typos', () => {

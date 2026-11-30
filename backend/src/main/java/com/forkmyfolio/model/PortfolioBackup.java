@@ -28,4 +28,9 @@ public class PortfolioBackup {
      * visibility preferences survive a backup/restore round trip.
      */
     private List<UserSetting> settings;
+    /**
+     * Phase 1: optional presentation configuration block. Legacy backups
+     * carry no block (null) and restore without touching current config (D8).
+     */
+    private PresentationBackup presentation;
 }

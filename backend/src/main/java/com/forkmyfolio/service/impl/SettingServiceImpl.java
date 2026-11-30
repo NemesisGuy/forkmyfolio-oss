@@ -94,6 +94,14 @@ public class SettingServiceImpl implements SettingService {
         // Phase 0.26: separate PUBLIC-download switch (owner-only preferences
         // never apply to visitors). OFF keeps visitors' downloads resume-only.
         createSettingIfNotExists("export.coverletter.public", "OFF", "Cover letter in PUBLIC downloads: OFF (visitors get the resume only) or IN_PDF (visitors' resume PDF starts with the cover letter, and their Markdown gains a Cover Letter section).");
+        // Phase 1 (multi-format profiles): global defaults for the two PDF
+        // formats. Seeded through the existing createSettingIfNotExists
+        // convention (D4); the new Flyway migration owns DDL + data backfill
+        // only. Empty template means "fall back to portfolio.pdf.template".
+        createSettingIfNotExists("presentation.brief.mode", "BRIEF", "Render mode of the BRIEF presentation format (FULL or BRIEF).");
+        createSettingIfNotExists("presentation.full.mode", "FULL", "Render mode of the FULL presentation format (FULL or BRIEF).");
+        createSettingIfNotExists("presentation.brief.pdf.template", "", "Optional PDF template override for BRIEF previews/exports; empty uses the selected portfolio template.");
+        createSettingIfNotExists("presentation.full.pdf.template", "", "Optional PDF template override for FULL previews/exports; empty uses the selected portfolio template.");
         log.info("Default settings initialization complete.");
     }
 

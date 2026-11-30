@@ -43,6 +43,7 @@ public class RestoreServiceImpl implements RestoreService {
     private final PortfolioProfileRepository portfolioProfileRepository;
     private final SkillRepository skillRepository;
     private final com.forkmyfolio.repository.ContactMessageRepository contactMessageRepository;
+    private final com.forkmyfolio.service.PresentationConfigService presentationConfigService;
 
     @Override
     @Transactional
@@ -227,6 +228,10 @@ public class RestoreServiceImpl implements RestoreService {
             entityManager.createNativeQuery("DELETE FROM job_applications").executeUpdate();
             entityManager.createNativeQuery("DELETE FROM user_analytics_config").executeUpdate();
             entityManager.createNativeQuery("DELETE FROM visitor_stats").executeUpdate();
+            // Phase 1: presentation config is user-scoped and must not survive
+            // a system wipe as an orphan.
+            entityManager.createNativeQuery("DELETE FROM presentation_item_visibility").executeUpdate();
+            entityManager.createNativeQuery("DELETE FROM presentation_section_config").executeUpdate();
             // Users and Skills are top-level
             entityManager.createNativeQuery("DELETE FROM users").executeUpdate();
             entityManager.createNativeQuery("DELETE FROM skills").executeUpdate();
@@ -414,6 +419,12 @@ public class RestoreServiceImpl implements RestoreService {
             user.getUserSettings().removeIf(s -> s != null && s.getName() != null
                     && !backupNames.contains(s.getName()));
             log.info("Synced {} user setting overrides from backup for user {}", backupNames.size(), user.getEmail());
+        }
+
+        // Phase 1 (D8): an additive presentation block is upserted; legacy
+        // backups (null block) restore cleanly and leave current config alone.
+        if (backupData.getPresentation() != null && presentationConfigService != null) {
+            presentationConfigService.restorePresentation(user, backupData.getPresentation());
         }
     }
 }

@@ -88,7 +88,67 @@ public class BackupMapper {
                     .collect(Collectors.toList()));
         }
 
+        // Phase 1: optional presentation block. Legacy backups have none —
+        // the null is preserved so restore leaves current config intact.
+        domain.setPresentation(toPresentationDomain(dto.getPresentation()));
+
         return domain;
+    }
+
+    private PresentationBackup toPresentationDomain(PresentationBackupDto dto) {
+        if (dto == null) {
+            return null;
+        }
+        List<PresentationSectionConfig> sections = dto.getSections() == null
+                ? null
+                : dto.getSections().stream()
+                        .filter(Objects::nonNull)
+                        .map(s -> {
+                            PresentationSectionConfig entity = new PresentationSectionConfig();
+                            entity.setFormat(s.getFormat());
+                            entity.setSectionKey(s.getSectionKey());
+                            entity.setInclusion(s.getIncluded() == null || s.getIncluded()
+                                    ? "INCLUDE" : "EXCLUDE");
+                            entity.setSortOrder(s.getSortOrder() == null ? 0 : s.getSortOrder());
+                            return entity;
+                        })
+                        .collect(Collectors.toList());
+        List<PresentationItemVisibility> items = dto.getItems() == null
+                ? null
+                : dto.getItems().stream()
+                        .filter(Objects::nonNull)
+                        .map(i -> {
+                            PresentationItemVisibility entity = new PresentationItemVisibility();
+                            entity.setItemType(i.getItemType());
+                            entity.setItemUuid(i.getItemUuid());
+                            entity.setWebsiteVisibility(i.getWebsite());
+                            entity.setBriefVisibility(i.getBrief());
+                            entity.setFullVisibility(i.getFull());
+                            return entity;
+                        })
+                        .collect(Collectors.toList());
+        return new PresentationBackup(sections, items);
+    }
+
+    private PresentationBackupDto toPresentationDto(PresentationBackup domain) {
+        if (domain == null) {
+            return null;
+        }
+        List<PresentationSectionDto> sections = domain.getSections() == null
+                ? null
+                : domain.getSections().stream()
+                        .filter(Objects::nonNull)
+                        .map(s -> new PresentationSectionDto(s.getFormat(), s.getSectionKey(),
+                                !"EXCLUDE".equalsIgnoreCase(s.getInclusion()), s.getSortOrder()))
+                        .collect(Collectors.toList());
+        List<PresentationItemVisibilityDto> items = domain.getItems() == null
+                ? null
+                : domain.getItems().stream()
+                        .filter(Objects::nonNull)
+                        .map(i -> new PresentationItemVisibilityDto(i.getItemType(), i.getItemUuid(),
+                                i.getWebsiteVisibility(), i.getBriefVisibility(), i.getFullVisibility()))
+                        .collect(Collectors.toList());
+        return new PresentationBackupDto(sections, items);
     }
 
     /**
@@ -150,6 +210,9 @@ public class BackupMapper {
                     .map(setting -> new UserSettingDto(null, setting.getName(), setting.getValue(), null))
                     .collect(Collectors.toList()));
         }
+
+        // Phase 1: optional presentation block.
+        dto.setPresentation(toPresentationDto(domain.getPresentation()));
 
         return dto;
     }

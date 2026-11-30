@@ -204,9 +204,34 @@ const submitForm = () => {
   emit('save', {...formState, keyFeatures: cleanedFeatures});
 };
 
+/**
+ * Bootstrap's Modal.hide() early-returns while the SHOW transition is running.
+ * A fast Save click right after opening therefore left this modal stuck open
+ * (flaky critical-path e2e under parallel load). Fall back to the same forced
+ * cleanup used by SuccessModal when hide() no-ops.
+ */
+const dismiss = () => {
+  try {
+    modalInstance?.hide();
+  } catch {
+    // Instance may be tearing down; forced cleanup below still runs.
+  }
+  const el = modalRef.value;
+  if (el && el.classList.contains('show')) {
+    el.classList.remove('show');
+    el.setAttribute('aria-hidden', 'true');
+    el.removeAttribute('aria-modal');
+    el.style.display = 'none';
+    document.querySelectorAll('.modal-backdrop').forEach((backdrop) => backdrop.remove());
+    document.body.classList.remove('modal-open');
+    document.body.style.overflow = '';
+    document.body.style.paddingRight = '';
+  }
+};
+
 defineExpose({
   show: () => modalInstance?.show(),
-  hide: () => modalInstance?.hide(),
+  hide: dismiss,
 });
 </script>
 

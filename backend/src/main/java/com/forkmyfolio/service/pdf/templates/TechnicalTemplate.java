@@ -9,6 +9,7 @@ import org.openpdf.text.pdf.PdfPageEventHelper;
 
 import java.awt.Color;
 import java.io.IOException;
+import java.util.List;
 
 /**
  * Phase 8 (8.2): "Technical" — a structured, engineer-first template:
@@ -86,6 +87,22 @@ public class TechnicalTemplate implements PortfolioPdfTemplate {
         TemplateSupport.renderProjectsSection(document, theme, data);
         TemplateSupport.renderQualificationsSection(document, theme, data);
         TemplateSupport.renderTestimonialsSection(document, theme, data);
+        TemplateSupport.renderFooter(document, theme);
+    }
+
+    /**
+     * Phase 1: when the owner configures a non-default order, the configured
+     * order wins here. The default path still uses the 3-argument method above
+     * (skills-first), so existing Technical exports are byte-identical.
+     */
+    @Override
+    public void generate(Document document, PdfGenerationService.PdfContext ctx, PortfolioData data,
+            List<String> sectionOrder) throws IOException, DocumentException {
+        TemplateSupport.Theme theme = new TemplateSupport.Theme(
+                helveticaBold, helveticaOblique, courier, helveticaBold, helveticaOblique, helvetica, courier,
+                TEXT_COLOR, SUBTLE_COLOR, ACCENT_COLOR, true, 1.35f);
+        TemplateSupport.renderHeader(document, theme, data);
+        TemplateSupport.renderSections(document, theme, data, sectionOrder);
         TemplateSupport.renderFooter(document, theme);
     }
 }

@@ -212,6 +212,21 @@
             </div>
           </div>
 
+          <!-- Multi-format Presentation (Phase 1) -->
+          <div class="col-md-6 col-lg-4 animate-fade-in-up" style="animation-delay: 1.28s;">
+            <div class="card h-100 glass-card interactive-card-lift interactive-card-shadow-primary">
+              <div class="card-body d-flex flex-column">
+                <h5 class="card-title"><LayoutTemplate class="me-2" />Presentation</h5>
+                <p class="card-text small text-muted">Configure the Website, Brief CV and Full CV
+                  independently, and preview each one before saving.</p>
+                <router-link :to="{ name: 'my-presentation', params: { slug: user.slug } }"
+                             class="btn btn-outline-primary mt-auto align-self-start">
+                  Manage Presentation
+                </router-link>
+              </div>
+            </div>
+          </div>
+
           <!-- Guest Passes -->
           <div class="col-md-6 col-lg-4 animate-fade-in-up" style="animation-delay: 1.3s;">
             <div class="card h-100 glass-card interactive-card-lift interactive-card-shadow-primary border-primary-subtle">
@@ -237,7 +252,7 @@ import {computed} from 'vue';
 import {authService} from '@/services/authService';
 import type { User } from '@/types';
 import JobTrackerDueWidget from '@/components/job-tracker/JobTrackerDueWidget.vue';
-import { IdCard, KanbanSquare, Briefcase, Tags, BadgeCheck, MessageSquareQuote, Mail, CloudDownload, Database, SlidersHorizontal, FileText, Ticket } from 'lucide-vue-next';
+import { IdCard, KanbanSquare, Briefcase, Tags, BadgeCheck, MessageSquareQuote, Mail, CloudDownload, Database, SlidersHorizontal, FileText, Ticket, LayoutTemplate } from 'lucide-vue-next';
 
 const user = computed(() => authService.user.value as User | null);
 </script>

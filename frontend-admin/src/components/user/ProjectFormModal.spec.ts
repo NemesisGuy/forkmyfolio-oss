@@ -129,4 +129,19 @@ describe('ProjectFormModal key features (Phase 7.4 §6)', () => {
     await saveButton(wrapper)!.trigger('click');
     expect(wrapper.emitted('save')![0][0].keyFeatures).toEqual(['New feature']);
   });
+
+  it('force-closes the modal when Bootstrap.hide() no-ops during the show transition', async () => {
+    const wrapper = mountModal();
+    await openForEdit(wrapper, baseProject);
+    const el = wrapper.find('.modal').element as HTMLElement;
+    el.classList.add('show');
+    document.body.classList.add('modal-open');
+
+    (wrapper.vm as unknown as { hide: () => void }).hide();
+    await nextTick();
+
+    expect(el.classList.contains('show')).toBe(false);
+    expect(el.style.display).toBe('none');
+    expect(document.body.classList.contains('modal-open')).toBe(false);
+  });
 });

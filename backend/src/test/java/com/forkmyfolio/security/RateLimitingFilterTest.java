@@ -12,11 +12,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 
 class RateLimitingFilterTest {
@@ -277,5 +279,139 @@ class RateLimitingFilterTest {
         }
         verify(filterChain, times(5)).doFilter(request, response);
         verify(response, never()).setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+    }
+
+    // ------------------------------------------------------------------
+    // Configurable budgets: defaults must be byte-for-byte the old hardcoded
+    // values; overrides must move the 429 threshold; invalid values must fall
+    // back to the defaults instead of becoming zero/unlimited.
+    // ------------------------------------------------------------------
+
+    private void stubAuthenticated(String principal) {
+        when(securityContext.getAuthentication()).thenReturn(authentication);
+        when(authentication.isAuthenticated()).thenReturn(true);
+        when(authentication.getName()).thenReturn(principal);
+        when(authentication.getPrincipal()).thenReturn(principal);
+    }
+
+    /** Sends capacity+1 requests and asserts exactly the first `capacity`
+     * ones pass while the next one gets a 429. */
+    private void assertExhaustedAt(int capacity) throws ServletException, IOException {
+        stubWriter();
+        for (int i = 0; i < capacity; i++) {
+            rateLimitingFilter.doFilter(request, response, filterChain);
+        }
+        verify(filterChain, times(capacity)).doFilter(request, response);
+        verify(response, never()).setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+
+        rateLimitingFilter.doFilter(request, response, filterChain); // capacity+1
+        verify(response).setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+        verify(filterChain, times(capacity)).doFilter(request, response);
+    }
+
+    @Test
+    void defaultsMatchPreviouslyHardcodedBudgets() {
+        // The 1000/2000-per-minute buckets refill during a tight loop, so pin
+        // their defaults by value (deterministic) rather than by an exact 429
+        // request number. Smaller budgets are pinned behaviourally below.
+        assertEquals(120, ReflectionTestUtils.getField(rateLimitingFilter, "authCapacity"));
+        assertEquals(120, ReflectionTestUtils.getField(rateLimitingFilter, "authRefill"));
+        assertEquals(5, ReflectionTestUtils.getField(rateLimitingFilter, "authRefillMinutes"));
+
+        assertEquals(1000, ReflectionTestUtils.getField(rateLimitingFilter, "guestGeneralCapacity"));
+        assertEquals(1000, ReflectionTestUtils.getField(rateLimitingFilter, "guestGeneralRefill"));
+        assertEquals(1, ReflectionTestUtils.getField(rateLimitingFilter, "guestGeneralRefillMinutes"));
+
+        assertEquals(50, ReflectionTestUtils.getField(rateLimitingFilter, "guestDownloadCapacity"));
+        assertEquals(50, ReflectionTestUtils.getField(rateLimitingFilter, "guestDownloadRefill"));
+        assertEquals(1, ReflectionTestUtils.getField(rateLimitingFilter, "guestDownloadRefillHours"));
+
+        assertEquals(2000, ReflectionTestUtils.getField(rateLimitingFilter, "authGeneralCapacity"));
+        assertEquals(2000, ReflectionTestUtils.getField(rateLimitingFilter, "authGeneralRefill"));
+        assertEquals(1, ReflectionTestUtils.getField(rateLimitingFilter, "authGeneralRefillMinutes"));
+
+        assertEquals(100, ReflectionTestUtils.getField(rateLimitingFilter, "authDownloadCapacity"));
+        assertEquals(100, ReflectionTestUtils.getField(rateLimitingFilter, "authDownloadRefill"));
+        assertEquals(1, ReflectionTestUtils.getField(rateLimitingFilter, "authDownloadRefillHours"));
+
+        assertEquals(30, ReflectionTestUtils.getField(rateLimitingFilter, "guestAnalyticsCapacity"));
+        assertEquals(30, ReflectionTestUtils.getField(rateLimitingFilter, "guestAnalyticsRefill"));
+        assertEquals(1, ReflectionTestUtils.getField(rateLimitingFilter, "guestAnalyticsRefillMinutes"));
+
+        assertEquals(60, ReflectionTestUtils.getField(rateLimitingFilter, "authAnalyticsCapacity"));
+        assertEquals(60, ReflectionTestUtils.getField(rateLimitingFilter, "authAnalyticsRefill"));
+        assertEquals(1, ReflectionTestUtils.getField(rateLimitingFilter, "authAnalyticsRefillMinutes"));
+    }
+
+    @Test
+    void defaultGuestAnalyticsBudgetIsStill30PerMinute() throws ServletException, IOException {
+        when(request.getRequestURI()).thenReturn("/api/v1/me/analytics/overview");
+        when(request.getRemoteAddr()).thenReturn("192.168.20.3");
+        when(securityContext.getAuthentication()).thenReturn(null);
+
+        assertExhaustedAt(30);
+    }
+
+    @Test
+    void defaultAuthAnalyticsBudgetIsStill60PerMinute() throws ServletException, IOException {
+        when(request.getRequestURI()).thenReturn("/api/v1/admin/analytics/summary");
+        when(request.getRemoteAddr()).thenReturn("192.168.20.4");
+        stubAuthenticated("default-analytics@example.com");
+
+        assertExhaustedAt(60);
+    }
+
+    @Test
+    void defaultAuthDownloadBudgetIsStill100PerHour() throws ServletException, IOException {
+        when(request.getRequestURI()).thenReturn("/api/v1/portfolios/default-auth-download/pdf");
+        when(request.getRemoteAddr()).thenReturn("192.168.20.5");
+        stubAuthenticated("default-download@example.com");
+
+        assertExhaustedAt(100);
+    }
+
+    @Test
+    void overriddenAnalyticsCapacityChanges429Threshold() throws ServletException, IOException {
+        ReflectionTestUtils.setField(rateLimitingFilter, "guestAnalyticsCapacity", 3);
+        when(request.getRequestURI()).thenReturn("/api/v1/me/analytics/overview");
+        when(request.getRemoteAddr()).thenReturn("192.168.21.1");
+        when(securityContext.getAuthentication()).thenReturn(null);
+
+        assertExhaustedAt(3);
+    }
+
+    @Test
+    void overriddenDownloadCapacityChanges429Threshold() throws ServletException, IOException {
+        ReflectionTestUtils.setField(rateLimitingFilter, "guestDownloadCapacity", 2);
+        when(request.getRequestURI()).thenReturn("/api/v1/portfolios/override-download/pdf");
+        when(request.getRemoteAddr()).thenReturn("192.168.21.2");
+        when(securityContext.getAuthentication()).thenReturn(null);
+
+        assertExhaustedAt(2);
+    }
+
+    @Test
+    void nonPositiveAnalyticsValuesFallBackToDefaults() throws ServletException, IOException {
+        ReflectionTestUtils.setField(rateLimitingFilter, "guestAnalyticsCapacity", 0);
+        ReflectionTestUtils.setField(rateLimitingFilter, "guestAnalyticsRefill", -1);
+        ReflectionTestUtils.setField(rateLimitingFilter, "guestAnalyticsRefillMinutes", 0);
+        when(request.getRequestURI()).thenReturn("/api/v1/me/analytics/overview");
+        when(request.getRemoteAddr()).thenReturn("192.168.22.1");
+        when(securityContext.getAuthentication()).thenReturn(null);
+
+        assertExhaustedAt(30);
+    }
+
+    @Test
+    void nonPositiveAuthValuesFallBackToDefaults() throws ServletException, IOException {
+        ReflectionTestUtils.setField(rateLimitingFilter, "authCapacity", -1);
+        ReflectionTestUtils.setField(rateLimitingFilter, "authRefill", 0);
+        ReflectionTestUtils.setField(rateLimitingFilter, "authRefillMinutes", 0);
+        when(request.getRequestURI()).thenReturn("/api/v1/auth/login");
+        when(request.getMethod()).thenReturn("POST");
+        when(request.getRemoteAddr()).thenReturn("203.0.113.77");
+        when(securityContext.getAuthentication()).thenReturn(null);
+
+        assertExhaustedAt(120);
     }
 }

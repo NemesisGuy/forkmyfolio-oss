@@ -28,6 +28,9 @@ class BackupServiceImplTest {
     @Mock
     private com.forkmyfolio.repository.SkillRepository skillRepository;
 
+    @Mock
+    private com.forkmyfolio.service.PresentationConfigService presentationConfigService;
+
     @InjectMocks
     private BackupServiceImpl backupService;
 

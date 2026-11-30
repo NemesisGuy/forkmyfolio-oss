@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased / 1.4.4]
+
+### 🐛 Fixes
+
+- **Rate-limit budgets are now environment-configurable.** The six Bucket4j
+  budgets (guest/auth general, guest/auth download and guest/auth analytics)
+  were hardcoded; they now read `app.rate-limit.*` properties (env names
+  `APP_RATELIMIT_*`, documented in `.env.example`) while keeping exactly the
+  previous defaults. Non-positive capacities, refill amounts or refill periods
+  fall back to those defaults, so a bad value can never produce a zero/unlimited
+  bucket or a startup failure.
+
 ## [1.4.3] - 2026-11-27
 
 ### 🐛 Fixes
