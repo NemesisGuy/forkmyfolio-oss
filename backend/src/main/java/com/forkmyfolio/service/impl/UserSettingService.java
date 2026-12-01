@@ -32,7 +32,6 @@ public class UserSettingService {
     /**
      * Gets all global setting definitions.
      */
-    @Cacheable(value = "globalSettings", cacheManager = "localCacheManager")
     public List<Setting> getAllGlobalSettings() {
         return settingRepository.findAll();
     }
@@ -43,7 +42,6 @@ public class UserSettingService {
      * @param user The user for whom to get overrides.
      * @return A map of setting names to their user-specific values.
      */
-    @Cacheable(value = "userSettings", key = "#user.uuid", cacheManager = "localCacheManager")
     public Map<String, String> getUserOverrides(User user) {
         return userSettingRepository.findByUser(user).stream()
                 .collect(Collectors.toMap(UserSetting::getName, UserSetting::getValue));
@@ -56,7 +54,7 @@ public class UserSettingService {
      * @param updates A map of Setting UUID to the new value.
      */
     @Transactional
-    @CacheEvict(value = "userSettings", allEntries = true, cacheManager = "localCacheManager")
+    @CacheEvict(value = "userSettingDtos", allEntries = true)
     public void updateUserSettings(User user, Map<UUID, String> updates) {
         // 1. Get all global settings to validate UUIDs and get names.
         Map<UUID, Setting> globalSettingsMap = getAllGlobalSettings().stream()

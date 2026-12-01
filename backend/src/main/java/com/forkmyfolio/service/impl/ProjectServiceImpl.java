@@ -30,7 +30,6 @@ public class ProjectServiceImpl implements ProjectService {
 
     @Override
     @Transactional(readOnly = true)
-    @Cacheable(value = "userProjects", key = "#user.uuid", cacheManager = "localCacheManager")
     public List<Project> getProjectsForUser(User user) {
         // The service layer's responsibility is to fetch the domain entities.
         List<Project> projects = projectRepository.findByUserOrderByDisplayOrderAsc(user);
@@ -66,7 +65,7 @@ public class ProjectServiceImpl implements ProjectService {
     @Transactional
     @Caching(evict = {
             @CacheEvict(value = "publicPortfolios", key = "#owner.slug"),
-            @CacheEvict(value = "userProjects", allEntries = true, cacheManager = "localCacheManager")
+            @CacheEvict(value = "userProjectDtos", allEntries = true)
     })
     public Project createProject(Project project, List<String> keyFeatures, User owner, Set<String> skillNames) {
         // The owner is assigned inside the service so the cache key above is
@@ -86,7 +85,7 @@ public class ProjectServiceImpl implements ProjectService {
     @Transactional
     @Caching(evict = {
             @CacheEvict(value = "publicPortfolios", key = "#user.slug"),
-            @CacheEvict(value = "userProjects", allEntries = true, cacheManager = "localCacheManager")
+            @CacheEvict(value = "userProjectDtos", allEntries = true)
     })
     public Project updateProject(UUID uuid, Project projectWithUpdates, List<String> keyFeatures, Set<String> skillNames, User user) {
         Project existingProject = findProjectByUuidAndUser(uuid, user); // This also handles permission check
@@ -117,7 +116,7 @@ public class ProjectServiceImpl implements ProjectService {
     @Transactional
     @Caching(evict = {
             @CacheEvict(value = "publicPortfolios", key = "#user.slug"),
-            @CacheEvict(value = "userProjects", allEntries = true, cacheManager = "localCacheManager")
+            @CacheEvict(value = "userProjectDtos", allEntries = true)
     })
     public void deleteProject(UUID uuid, User user) {
         Project project = findProjectByUuidAndUser(uuid, user); // Ensures user owns the project before deleting

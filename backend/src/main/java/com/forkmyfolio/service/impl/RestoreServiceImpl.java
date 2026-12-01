@@ -7,6 +7,8 @@ import com.forkmyfolio.service.UserService;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,6 +46,7 @@ public class RestoreServiceImpl implements RestoreService {
     private final SkillRepository skillRepository;
     private final com.forkmyfolio.repository.ContactMessageRepository contactMessageRepository;
     private final com.forkmyfolio.service.PresentationConfigService presentationConfigService;
+    private final CacheManager cacheManager;
 
     @Override
     @Transactional
@@ -425,6 +428,28 @@ public class RestoreServiceImpl implements RestoreService {
         // backups (null block) restore cleanly and leave current config alone.
         if (backupData.getPresentation() != null && presentationConfigService != null) {
             presentationConfigService.restorePresentation(user, backupData.getPresentation());
+        }
+
+        // A restore replaces projects/skills/settings directly in the DB,
+        // bypassing the mutation services that normally evict the DTO caches.
+        evictOwnerDtoCaches();
+    }
+
+    /** Best-effort invalidation of the shared owner DTO caches after a restore. */
+    private void evictOwnerDtoCaches() {
+        if (cacheManager == null) {
+            return;
+        }
+        for (String name : new String[] { "userProjectDtos", "userSkillDtos", "userSettingDtos",
+                "publicPortfolios" }) {
+            try {
+                Cache cache = cacheManager.getCache(name);
+                if (cache != null) {
+                    cache.clear();
+                }
+            } catch (RuntimeException e) {
+                log.warn("Could not clear cache '{}' after restore: {}", name, e.getMessage());
+            }
         }
     }
 }

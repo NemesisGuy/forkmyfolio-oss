@@ -1,6 +1,7 @@
 package com.forkmyfolio.controller.management;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.forkmyfolio.cache.OwnerReadCache;
 import com.forkmyfolio.dto.create.CreateSkillRequest;
 import com.forkmyfolio.dto.response.SkillDto;
 import com.forkmyfolio.dto.update.UpdateUserSkillRequest;
@@ -45,6 +46,8 @@ class SkillManagementControllerTest {
     private UserService userService;
     @Mock
     private SkillMapper skillMapper;
+    @Mock
+    private OwnerReadCache ownerReadCache;
 
     @InjectMocks
     private SkillManagementController skillManagementController;
@@ -68,8 +71,7 @@ class SkillManagementControllerTest {
         skillDto.setName("Java");
 
         when(userService.getCurrentAuthenticatedUser()).thenReturn(testUser);
-        when(userSkillService.getAllSkillsForUser(eq(testUser))).thenReturn(userSkills);
-        when(skillMapper.toDetailDto(any(UserSkill.class))).thenReturn(skillDto);
+        when(ownerReadCache.getSkillDtos(eq(testUser))).thenReturn(Collections.singletonList(skillDto));
 
         mockMvc.perform(get("/api/v1/me/skills"))
                 .andExpect(status().isOk())

@@ -1,6 +1,7 @@
 package com.forkmyfolio.controller.management;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.forkmyfolio.cache.OwnerReadCache;
 import com.forkmyfolio.dto.response.UserSettingDto;
 import com.forkmyfolio.dto.update.UpdateUserSettingRequest;
 import com.forkmyfolio.mapper.UserSettingMapper;
@@ -43,6 +44,9 @@ class UserSettingControllerTest {
     @Mock
     private UserService userService;
 
+    @Mock
+    private OwnerReadCache ownerReadCache;
+
     @InjectMocks
     private UserSettingController userSettingController;
 
@@ -62,9 +66,7 @@ class UserSettingControllerTest {
         UserSettingDto settingDto = new UserSettingDto(UUID.randomUUID(), "theme", "dark", "Theme color");
 
         when(userService.getCurrentAuthenticatedUser()).thenReturn(testUser);
-        when(userSettingService.getAllGlobalSettings()).thenReturn(Collections.emptyList());
-        when(userSettingService.getUserOverrides(any(User.class))).thenReturn(Collections.emptyMap());
-        when(userSettingMapper.toDtoList(anyList(), anyMap())).thenReturn(Collections.singletonList(settingDto));
+        when(ownerReadCache.getSettingDtos(eq(testUser))).thenReturn(Collections.singletonList(settingDto));
 
         mockMvc.perform(get("/api/v1/me/settings"))
                 .andExpect(status().isOk())
@@ -82,7 +84,7 @@ class UserSettingControllerTest {
         UserSettingDto updatedDto = new UserSettingDto(settingUuid, "theme", "light", "Theme color");
 
         when(userService.getCurrentAuthenticatedUser()).thenReturn(testUser);
-        when(userSettingMapper.toDtoList(anyList(), anyMap())).thenReturn(Collections.singletonList(updatedDto));
+        when(ownerReadCache.getSettingDtos(eq(testUser))).thenReturn(Collections.singletonList(updatedDto));
 
         mockMvc.perform(put("/api/v1/me/settings")
                 .contentType(MediaType.APPLICATION_JSON)

@@ -38,20 +38,13 @@ public class ProjectManagementController {
     private final UserService userService;
     private final UserSkillService userSkillService;
     private final ProjectMapper projectMapper;
+    private final com.forkmyfolio.cache.OwnerReadCache ownerReadCache;
 
     @GetMapping
     @Operation(summary = "Get all of my projects")
     public ResponseEntity<ApiResponseWrapper<List<ProjectDto>>> getMyProjects() {
         User currentUser = userService.getCurrentAuthenticatedUser();
-        List<Project> projects = projectService.getProjectsForUser(currentUser);
-
-        Map<UUID, UserSkill> skillLookup = userSkillService.getUserSkillLookupMap(currentUser);
-
-        List<ProjectDto> projectDtos = projects.stream()
-                .map(project -> projectMapper.toDto(project, skillLookup))
-                .collect(Collectors.toList());
-
-        return ResponseEntity.ok(new ApiResponseWrapper<>(projectDtos));
+        return ResponseEntity.ok(new ApiResponseWrapper<>(ownerReadCache.getProjectDtos(currentUser)));
     }
 
     @GetMapping("/{uuid}")

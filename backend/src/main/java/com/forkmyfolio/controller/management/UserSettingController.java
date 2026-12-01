@@ -28,18 +28,14 @@ public class UserSettingController {
     private final UserSettingService userSettingService;
     private final UserSettingMapper userSettingMapper;
     private final UserService userService;
+    private final com.forkmyfolio.cache.OwnerReadCache ownerReadCache;
 
     @GetMapping
     @Operation(summary = "Get my effective settings", description = "Retrieves a list of all settings applicable to the authenticated user, combining global defaults with their personal overrides.")
     public ResponseEntity<ApiResponseWrapper<List<UserSettingDto>>> getMySettings() {
         User currentUser = userService.getCurrentAuthenticatedUser();
 
-        // Aggregate at the boundary
-        List<UserSettingDto> settings = userSettingMapper.toDtoList(
-                userSettingService.getAllGlobalSettings(),
-                userSettingService.getUserOverrides(currentUser));
-
-        return ResponseEntity.ok(new ApiResponseWrapper<>(settings));
+        return ResponseEntity.ok(new ApiResponseWrapper<>(ownerReadCache.getSettingDtos(currentUser)));
     }
 
     @PutMapping
@@ -54,11 +50,7 @@ public class UserSettingController {
 
         userSettingService.updateUserSettings(currentUser, updates);
 
-        // Return refreshed list
-        List<UserSettingDto> updatedSettings = userSettingMapper.toDtoList(
-                userSettingService.getAllGlobalSettings(),
-                userSettingService.getUserOverrides(currentUser));
-
-        return ResponseEntity.ok(new ApiResponseWrapper<>(updatedSettings));
+        // The mutation evicted this cache, so this re-warms with fresh values.
+        return ResponseEntity.ok(new ApiResponseWrapper<>(ownerReadCache.getSettingDtos(currentUser)));
     }
 }

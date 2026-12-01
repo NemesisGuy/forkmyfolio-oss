@@ -38,20 +38,14 @@ public class SkillManagementController {
     private final UserSkillService userSkillService;
     private final UserService userService;
     private final SkillMapper skillMapper;
+    private final com.forkmyfolio.cache.OwnerReadCache ownerReadCache;
 
     @GetMapping
     @Operation(summary = "Get all of my skills")
     public ResponseEntity<ApiResponseWrapper<List<SkillDto>>> getMySkills() {
         User currentUser = userService.getCurrentAuthenticatedUser();
-        List<UserSkill> userSkills = userSkillService.getAllSkillsForUser(currentUser);
-
-        log.info("Found {} skills for user {}. Mapping to detailed DTOs.", userSkills.size(), currentUser.getUuid());
-
-        List<SkillDto> skillDtos = userSkills.stream()
-                .map(skillMapper::toDetailDto)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toList());
-
+        List<SkillDto> skillDtos = ownerReadCache.getSkillDtos(currentUser);
+        log.info("Returning {} cached skill DTOs for user {}.", skillDtos.size(), currentUser.getUuid());
         return ResponseEntity.ok(new ApiResponseWrapper<>(skillDtos));
     }
 

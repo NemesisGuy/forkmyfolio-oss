@@ -1,6 +1,7 @@
 package com.forkmyfolio.controller.management;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.forkmyfolio.cache.OwnerReadCache;
 import com.forkmyfolio.dto.create.CreateProjectRequest;
 import com.forkmyfolio.dto.response.ProjectDto;
 import com.forkmyfolio.dto.update.UpdateProjectRequest;
@@ -44,6 +45,8 @@ class ProjectManagementControllerTest {
     private UserSkillService userSkillService;
     @Mock
     private ProjectMapper projectMapper;
+    @Mock
+    private OwnerReadCache ownerReadCache;
 
     @InjectMocks
     private ProjectManagementController projectManagementController;
@@ -67,9 +70,7 @@ class ProjectManagementControllerTest {
         projectDto.setTitle("Test Project");
 
         when(userService.getCurrentAuthenticatedUser()).thenReturn(testUser);
-        when(projectService.getProjectsForUser(eq(testUser))).thenReturn(projects);
-        when(userSkillService.getUserSkillLookupMap(eq(testUser))).thenReturn(Collections.emptyMap());
-        when(projectMapper.toDto(eq(project), any())).thenReturn(projectDto);
+        when(ownerReadCache.getProjectDtos(eq(testUser))).thenReturn(Collections.singletonList(projectDto));
 
         mockMvc.perform(get("/api/v1/me/projects"))
                 .andExpect(status().isOk())

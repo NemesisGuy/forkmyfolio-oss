@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.6] - 2026-11-30
+
+### ⚡ Performance / architecture
+
+- **Owner read caches now hold DTOs in the shared Redis cache**, not JPA
+  entities in each instance's memory. A new `OwnerReadCache` component at the
+  HTTP boundary caches `List<ProjectDto>`, `List<SkillDto>` and
+  `List<UserSettingDto>` per user UUID; all mutations (including backup
+  restore and global setting edits) evict the affected caches. This makes the
+  app stateless across backends sharing a DB + Redis cluster and removes
+  per-request DTO mapping cost. A per-cache Jackson config types DTO elements
+  correctly without changing the existing `publicPortfolios` cache config.
+  DEV open-loop: 200 req/s at p95 **9.7 ms**, 400 req/s at p95 **8 ms**, 0 errors.
+
 ## [1.4.5] - 2026-11-30
 
 ### ⚡ Performance

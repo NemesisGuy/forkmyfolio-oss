@@ -34,7 +34,7 @@ public class SettingServiceImpl implements SettingService {
 
     @Override
     @Transactional
-    @CacheEvict(value = { "globalSettings", "userSettings" }, allEntries = true, cacheManager = "localCacheManager")
+    @CacheEvict(value = "userSettingDtos", allEntries = true)
     public List<Setting> updateSettings(Map<UUID, String> settingsToUpdate) {
         List<UUID> uuids = settingsToUpdate.keySet().stream().toList();
         List<Setting> settingsToModify = settingRepository.findByUuidIn(uuids);

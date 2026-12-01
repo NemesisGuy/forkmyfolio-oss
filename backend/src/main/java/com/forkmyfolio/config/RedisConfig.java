@@ -6,7 +6,6 @@ import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Primary;
 import org.springframework.data.redis.cache.RedisCacheManager;
-import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
@@ -24,24 +23,36 @@ import java.time.Duration;
 @EnableCaching
 public class RedisConfig {
 
-    /**
-     * Local (in-process) cache for owner-facing read models. These caches hold
-     * JPA entities; serializing them through Redis touches lazy relations
-     * outside a session, so they stay in memory and are bounded by the small
-     * set of owner reads. All mutations evict the affected cache.
-     */
-    @Bean("localCacheManager")
-    public CacheManager localCacheManager() {
-        return new ConcurrentMapCacheManager(
-                "userProjects", "userSkills", "userSettings", "globalSettings");
-    }
-
-    /** Explicit primary cache manager: the existing Redis-backed public-portfolio cache. */
+    /** Explicit primary cache manager: existing public-portfolio cache + DTO caches. */
     @Bean
     @Primary
     public CacheManager cacheManager(RedisConnectionFactory connectionFactory,
                                      RedisCacheConfiguration cacheConfiguration) {
-        return RedisCacheManager.builder(connectionFactory).cacheDefaults(cacheConfiguration).build();
+        return RedisCacheManager.builder(connectionFactory)
+                .cacheDefaults(cacheConfiguration)
+                // DTO caches hold lists of (often final) DTOs. The default NON_FINAL
+                // typing writes their elements without a type id, so reading them
+                // back as Object fails. Give these caches a serializer that types
+                // every value; existing publicPortfolios entries keep the old config.
+                .withCacheConfiguration("userProjectDtos", dtoCacheConfiguration())
+                .withCacheConfiguration("userSkillDtos", dtoCacheConfiguration())
+                .withCacheConfiguration("userSettingDtos", dtoCacheConfiguration())
+                .build();
+    }
+
+    private RedisCacheConfiguration dtoCacheConfiguration() {
+        ObjectMapper mapper = new ObjectMapper();
+        mapper.registerModule(new JavaTimeModule());
+        mapper.registerModule(new Hibernate6Module());
+        mapper.activateDefaultTyping(
+                LaissezFaireSubTypeValidator.instance,
+                ObjectMapper.DefaultTyping.EVERYTHING,
+                JsonTypeInfo.As.PROPERTY);
+        return RedisCacheConfiguration.defaultCacheConfig()
+                .entryTtl(Duration.ofMinutes(60))
+                .disableCachingNullValues()
+                .serializeValuesWith(RedisSerializationContext.SerializationPair
+                        .fromSerializer(new GenericJackson2JsonRedisSerializer(mapper)));
     }
 
     @Bean
