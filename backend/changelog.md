@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.7.4] - 2026-12-03
+
+### 🎨 Startup banner
+
+- Added `by` between the ForkMyFolio and NemesisNet ASCII banners.
+
 ## [1.4.7.3] - 2026-12-03
 
 ### 🎨 Startup banner
