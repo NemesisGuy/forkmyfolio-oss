@@ -189,8 +189,8 @@ const arrangementLabel = (app: JobApplication) => {
 .kanban-column {
   width: 250px;
   min-height: 140px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px dashed rgba(255, 255, 255, 0.15);
+  background: rgba(var(--bs-body-bg-rgb), 0.45);
+  border: 1px dashed rgba(var(--bs-body-color-rgb), 0.2);
   border-radius: 0.5rem;
   padding: 0.6rem;
   transition: background 0.15s, border-color 0.15s;
@@ -205,11 +205,13 @@ const arrangementLabel = (app: JobApplication) => {
   min-height: 90px;
 }
 
+/* Theme-aware: a fixed white card made white text unreadable in dark mode. */
 .kanban-card {
   cursor: grab;
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--glass-bg);
+  color: var(--glass-text);
   backdrop-filter: blur(10px);
-  border: 1px rgba(var(--bs-body-color-rgb), 0.25);
+  border: 1px solid var(--glass-border);
   border-style: solid;
 }
 

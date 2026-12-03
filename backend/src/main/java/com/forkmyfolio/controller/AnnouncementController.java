@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Set;
@@ -28,6 +29,7 @@ public class AnnouncementController {
     private final com.forkmyfolio.mapper.AnnouncementMapper announcementMapper;
 
     @GetMapping
+    @Transactional(readOnly = true)
     @Operation(summary = "Get all relevant announcements for the current user's role")
     public ResponseEntity<ApiResponseWrapper<List<AnnouncementDto>>> getMyAnnouncements() {
         User user = userService.getCurrentAuthenticatedUser();

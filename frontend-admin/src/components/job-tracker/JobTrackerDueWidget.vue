@@ -144,10 +144,12 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+/* Theme-aware glass surface (see assets/glass.css for light/dark variables). */
 .glass-card {
-  background: rgba(255, 255, 255, 0.8);
+  background: var(--glass-bg);
+  color: var(--glass-text);
   backdrop-filter: blur(10px);
-  border: 1px rgba(var(--bs-body-color-rgb), 0.3);
+  border: 1px solid var(--glass-border);
   border-style: solid;
 }
 </style>

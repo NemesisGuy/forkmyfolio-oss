@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.7] - 2026-12-03
+
+### 🐛 Fixes
+
+- **Brief CV preview no longer 500s.** `ModernTemplate.createRightColumn` sorted
+  the qualifications list in place; DTO/cached lists can be immutable, so
+  `List.sort()` threw `UnsupportedOperationException`. It now copies before sorting.
+- **Announcements no longer 500 when an announcement has a sender.** The list
+  endpoint mapped a lazy `User` proxy outside the session; it is now
+  `@Transactional(readOnly = true)`, matching the admin message-list pattern.
+- **Job tracker dark/light mode readability.** Card, Kanban column and detail
+  modal surfaces use theme variables instead of hardcoded white backgrounds.
+
 ## [1.4.6] - 2026-11-30
 
 ### ⚡ Performance / architecture

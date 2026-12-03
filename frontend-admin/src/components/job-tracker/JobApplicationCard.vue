@@ -117,11 +117,13 @@ const formattedApplied = computed(() => {
 </template>
 
 <style scoped>
+/* Theme-aware: the old hardcoded white background left white text on white in dark mode. */
 .glass-card {
-  background: rgba(255, 255, 255, 0.8);
+  background: var(--glass-bg);
   backdrop-filter: blur(10px);
-  border: 1px rgba(var(--bs-body-color-rgb), 0.3);
+  border: 1px solid var(--glass-border);
   border-style: solid;
+  color: var(--glass-text);
   transition: transform 0.2s, box-shadow 0.2s;
 }
 

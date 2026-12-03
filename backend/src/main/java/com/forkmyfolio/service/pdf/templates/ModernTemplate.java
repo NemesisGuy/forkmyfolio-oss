@@ -285,8 +285,11 @@ public class ModernTemplate implements PortfolioPdfTemplate {
         // to the next page while its heading stayed behind — the large blank
         // gap seen in the Modern preview. The heading is kept in the SAME
         // unsplittable block as the first item, so it can never be stranded.
-        data.qualifications().sort(Comparator.comparing(Qualification::getCompletionYear).reversed());
-        addSectionWithItemsToCell(cell, "Qualifications", data.qualifications(), ctx, firstSection,
+        // Copy before sorting: cached/DTO-backed lists can be immutable, and
+        // List.sort() on them throws UnsupportedOperationException (brief preview 500).
+        java.util.List<Qualification> qualifications = new java.util.ArrayList<>(data.qualifications());
+        qualifications.sort(Comparator.comparing(Qualification::getCompletionYear).reversed());
+        addSectionWithItemsToCell(cell, "Qualifications", qualifications, ctx, firstSection,
                 (target, qual) -> populateQualificationCell(target, qual, ctx, brief));
 
         // Phase 0.29 (§G): pinned order wins over startDate (see ExperienceOrdering).

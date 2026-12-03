@@ -187,7 +187,7 @@ const salaryLine = computed(() => {
             <!-- Job description -->
             <div v-if="application.jobDescription" class="mb-3">
               <h6 class="mb-1"><FileText class="me-1" style="width: 16px; height: 16px;" />Job Description</h6>
-              <div class="card border-0 bg-light bg-opacity-75">
+              <div class="card border-0 detail-card">
                 <div class="card-body py-2 px-3" style="white-space: pre-wrap; max-height: 200px; overflow-y: auto;">{{ application.jobDescription }}</div>
               </div>
             </div>
@@ -211,7 +211,7 @@ const salaryLine = computed(() => {
                 No notes yet. Keep track of specific details here!
               </div>
 
-              <div v-for="note in application.notes" :key="note.uuid" class="card mb-2 border-0 bg-light bg-opacity-75">
+              <div v-for="note in application.notes" :key="note.uuid" class="card mb-2 border-0 detail-card">
                 <div class="card-body py-2 px-3">
                   <div class="d-flex justify-content-between align-items-start">
                     <div style="white-space: pre-wrap;">{{ note.content }}</div>
@@ -264,6 +264,13 @@ const salaryLine = computed(() => {
   backdrop-filter: blur(15px);
   border: 1px solid rgba(var(--bs-body-color-rgb), 0.5);
   box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
+}
+
+/* Theme-aware inner surface. bg-light + inherited white text was unreadable in dark mode. */
+.detail-card {
+  background: rgba(var(--bs-body-bg-rgb), 0.55);
+  color: var(--bs-body-color);
+  border: 1px solid var(--glass-border) !important;
 }
 
 .notes-container {
