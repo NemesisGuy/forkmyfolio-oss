@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.7.3] - 2026-12-03
+
+### 🎨 Startup banner
+
+- Replaced the hand-drawn block letters with the owner-supplied **ForkMyFolio**
+  and **NemesisNet** ASCII banners. Spring's banner is still printed first.
+
 ## [1.4.7.2] - 2026-12-03
 
 ### 🧹 Startup polish
