@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.7.2] - 2026-12-03
+
+### 🧹 Startup polish
+
+- Custom **ForkMyFolio / NemesisNet ASCII banner** now prints alongside the
+  Spring banner at startup.
+- Removed the deprecated no-op `SkillSeeder` class and its startup warning.
+- Excluded transitive `commons-logging` from `google-api-client`, removing the
+  Spring-JCL conflict warning.
+- Quieted the intentional `AuthenticationProvider` advisory from Spring
+  Security.
+
 ## [1.4.7] - 2026-12-03
 
 ### 🐛 Fixes
