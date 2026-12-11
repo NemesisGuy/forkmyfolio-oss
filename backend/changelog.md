@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.2] - 2026-12-11
+
+### 🐛 Fixes
+
+- **Display Settings: every toggle now enables Save.** The Cover Letter switch
+  auto-saved on flip, so it never lit up the (greyed-out) Save Settings button —
+  users had to flip an unrelated section toggle to make Save clickable. The
+  cover-letter switch is now part of the same manual-save form as Section
+  Visibility: any pending change (sections and/or cover letter) enables Save,
+  flipping everything back disables it again, and one Save click persists all
+  pending changes together.
+- **Job Application card salary spacing.** The salary range and currency ran
+  together with no space (`R20 000 - R25 000Zar`) because template whitespace
+  between elements is condensed away. The salary line is now joined in code
+  with exactly one space between range, currency and period.
+- **Modal dismiss race hardening.** SuccessModal and ProjectFormModal now
+  re-check after Bootstrap's show transition settles, so a fast dismiss can no
+  longer leave a modal stuck on screen (was causing flaky e2e under parallel
+  load).
+
 ## [1.4.8.1] - 2026-12-11
 
 ### 🐛 Fixes

@@ -106,8 +106,8 @@
                   <small class="text-muted">
                     When on, a View Cover Letter button appears on your public portfolio and
                     visitors' downloads include your cover letter: their resume PDF starts with
-                    the letter and their Markdown export gains a Cover Letter section. This
-                    switch saves automatically as soon as you flip it — no Save button needed.
+                    the letter and their Markdown export gains a Cover Letter section. Use
+                    Save Settings below to apply this change.
                   </small>
                   <p v-if="!hasCoverLetterText" class="small text-warning mb-0 mt-2">
                     Add your cover letter text first — there is nothing to show visitors yet.
@@ -123,16 +123,13 @@
                   <input
                     id="coverLetterToggle"
                     v-model="isCoverLetterPublic"
-                    :disabled="isCoverLetterLoading || coverLetterToggleDisabled"
+                    :disabled="isSaving || coverLetterToggleDisabled"
                     class="form-check-input"
                     role="switch"
                     type="checkbox"
-                    @change="handleCoverLetterChange"
+                    @change="syncDirty"
                   >
-                  <label class="form-check-label" for="coverLetterToggle">
-                    <span v-if="isCoverLetterLoading"
-                          class="spinner-border spinner-border-sm"></span>
-                  </label>
+                  <label class="form-check-label" for="coverLetterToggle"></label>
                 </div>
               </div>
             </div>
@@ -159,7 +156,7 @@
                           class="form-check-input"
                           role="switch"
                           type="checkbox"
-                          @change="isDirty = true"
+                          @change="syncDirty"
                         >
                       </div>
                     </li>
@@ -252,7 +249,7 @@ const isIndexingLoading = ref(false);
 // Disabled until the owner has cover-letter text AND the setting row exists.
 const PUBLIC_COVER_LETTER_SETTING = 'export.coverletter.public';
 const isCoverLetterPublic = ref(false);
-const isCoverLetterLoading = ref(false);
+const originalCoverLetterPublic = ref(false);
 const coverLetterSettingUuid = ref<string | null>(null);
 const hasCoverLetterText = ref(false);
 const coverLetterToggleDisabled = computed(
@@ -335,6 +332,7 @@ onMounted(async () => {
     coverLetterSettingUuid.value = coverLetterSetting?.uuid ?? null;
     isCoverLetterPublic.value =
       (coverLetterSetting?.value ?? 'OFF').trim().toUpperCase() === 'IN_PDF';
+    originalCoverLetterPublic.value = isCoverLetterPublic.value;
 
   } catch (err: unknown) {
     console.error('Error loading settings page data:', err);
@@ -345,6 +343,16 @@ onMounted(async () => {
     await nextTick();
   }
 });
+
+// One dirty flag for the whole manual-save form (sections + cover letter):
+// any pending change enables Save; returning every toggle to its saved value
+// disables it again. (Owner report: flipping Cover Letter left Save greyed
+// out until an unrelated section toggle was flipped.)
+const syncDirty = () => {
+  isDirty.value =
+    isCoverLetterPublic.value !== originalCoverLetterPublic.value ||
+    displaySettings.value.some((s) => s.value !== originalSettings.value[s.key]);
+};
 
 const handleVisibilityChange = async () => {
   isVisibilityLoading.value = true;
@@ -408,44 +416,9 @@ const handleIndexingChange = async () => {
   }
 };
 
-// K3: auto-save the public cover-letter switch on change, following the
-// master-visibility pattern above (optimistic flip, revert on failure).
-// NOTE: settingsApi's bulk-save method is `update` (not `updateSettings`).
-const handleCoverLetterChange = async () => {
-  const uuid = coverLetterSettingUuid.value;
-  const newValue = isCoverLetterPublic.value;
-  if (!uuid) {
-    // No setting row to save against — revert and surface the error modal.
-    isCoverLetterPublic.value = !newValue;
-    errorMessage.value = 'The cover-letter setting was not found for your account. Please refresh and try again.';
-    showErrorModal.value = true;
-    return;
-  }
-  isCoverLetterLoading.value = true;
-  try {
-    const updatedSettings = await settingsApi.update([
-      { uuid, value: newValue ? 'IN_PDF' : 'OFF' },
-    ]) as { name: string, value: string }[] | undefined;
-    // The backend returns the FULL refreshed effective list — sync the cache
-    // and re-read this setting from the authoritative response when present.
-    if (Array.isArray(updatedSettings)) {
-      settingsService.updateSettings(updatedSettings as never);
-      const refreshed = updatedSettings.find(s => s.name === PUBLIC_COVER_LETTER_SETTING);
-      if (refreshed) {
-        isCoverLetterPublic.value = refreshed.value.trim().toUpperCase() === 'IN_PDF';
-      }
-    }
-    showSuccessModal.value = true;
-  } catch (e: unknown) {
-    console.error('Cover letter preference update failed:', e);
-    // Revert the toggle on failure
-    isCoverLetterPublic.value = !newValue;
-    errorMessage.value = (e as Error).message || 'Failed to update the cover letter setting. Please try again.';
-    showErrorModal.value = true;
-  } finally {
-    isCoverLetterLoading.value = false;
-  }
-};
+// The cover-letter switch is part of the manual-save form below (see
+// handleSaveSettings): flipping it marks the form dirty via syncDirty, and
+// Save persists it together with any section changes in one payload.
 
 const handleSaveSettings = async () => {
   if (!isDirty.value) return;
@@ -457,6 +430,15 @@ const handleSaveSettings = async () => {
       uuid: setting.uuid as string,
       value: String(setting.value),
     }));
+
+  // Cover letter participates in the same save: one click persists every
+  // pending toggle on this page.
+  if (isCoverLetterPublic.value !== originalCoverLetterPublic.value) {
+    payload.push({
+      uuid: coverLetterSettingUuid.value as string,
+      value: isCoverLetterPublic.value ? 'IN_PDF' : 'OFF',
+    });
+  }
 
   if (payload.some(p => !p.uuid)) {
     errorMessage.value = 'Could not save settings due to a data mismatch. Please refresh and try again.';
@@ -486,6 +468,7 @@ const handleSaveSettings = async () => {
         originalSettings.value[updated.name] = settingInUI.value;
       }
     });
+    originalCoverLetterPublic.value = isCoverLetterPublic.value;
 
     isDirty.value = false;
     showSuccessModal.value = true;
@@ -501,6 +484,7 @@ const resetChanges = () => {
   displaySettings.value.forEach(setting => {
     setting.value = originalSettings.value[setting.key];
   });
+  isCoverLetterPublic.value = originalCoverLetterPublic.value;
   isDirty.value = false;
 };
 </script>

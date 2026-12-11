@@ -61,6 +61,17 @@ let modalInstance: Modal | null = null;
  * (e2e run G: success modal still on screen 5s after dismissal; the same
  * race class as GuestPassManagement Cancel, fixed the same way).
  */
+const forceCleanup = (el: HTMLElement) => {
+  el.classList.remove('show');
+  el.setAttribute('aria-hidden', 'true');
+  el.removeAttribute('aria-modal');
+  el.style.display = 'none';
+  document.querySelectorAll('.modal-backdrop').forEach(backdrop => backdrop.remove());
+  document.body.classList.remove('modal-open');
+  document.body.style.overflow = '';
+  document.body.style.paddingRight = '';
+};
+
 const dismiss = () => {
   try {
     modalInstance?.hide();
@@ -73,14 +84,18 @@ const dismiss = () => {
   // normal hide started, Bootstrap already removed `show` and the fade-out
   // animation is left alone.
   if (el && el.classList.contains('show')) {
-    el.classList.remove('show');
-    el.setAttribute('aria-hidden', 'true');
-    el.removeAttribute('aria-modal');
-    el.style.display = 'none';
-    document.querySelectorAll('.modal-backdrop').forEach(backdrop => backdrop.remove());
-    document.body.classList.remove('modal-open');
-    document.body.style.overflow = '';
-    document.body.style.paddingRight = '';
+    forceCleanup(el);
+  }
+  // Bootstrap can finish its SHOW transition after this click and re-add
+  // `.show`/backdrop behind our cleanup (the critical-path flake: success
+  // modal still visible 5s after Great!). Re-check once the transition has
+  // settled and force-clean only if we are still supposed to be hidden.
+  if (el) {
+    setTimeout(() => {
+      if (document.contains(el) && el.classList.contains('show') && !props.visible) {
+        forceCleanup(el);
+      }
+    }, 450);
   }
 };
 

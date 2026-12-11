@@ -53,6 +53,18 @@ const followUpInfo = computed(() => {
   return { text: `Follow-up in ${days}d`, urgent: false };
 });
 
+/** Joined in code so range/currency/period always have exactly one space
+ *  (template whitespace between elements is condensed away by Vue). */
+const salaryLine = computed(() => {
+  const parts = [
+    props.application.salaryRange?.trim(),
+    props.application.salaryCurrency?.trim(),
+  ].filter(Boolean);
+  const base = parts.join(' ');
+  const period = props.application.salaryPeriod?.trim();
+  return period ? `${base} / ${period.toLowerCase()}` : base;
+});
+
 const formattedApplied = computed(() => {
   const source = props.application.appliedAt ?? props.application.createdAt;
   return source ? new Date(source).toLocaleDateString() : '—';
@@ -76,7 +88,7 @@ const formattedApplied = computed(() => {
         <Calendar class="me-1" />Applied: {{ formattedApplied }}
       </p>
       <p v-if="application.salaryRange" class="card-text small text-muted mb-1">
-        💰 {{ application.salaryRange }}<span v-if="application.salaryCurrency"> {{ application.salaryCurrency }}</span><span v-if="application.salaryPeriod"> / {{ application.salaryPeriod.toLowerCase() }}</span>
+        💰 {{ salaryLine }}
       </p>
 
       <!-- Deadline / follow-up indicators -->

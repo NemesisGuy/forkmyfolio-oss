@@ -210,7 +210,21 @@ const submitForm = () => {
  * (flaky critical-path e2e under parallel load). Fall back to the same forced
  * cleanup used by SuccessModal when hide() no-ops.
  */
+let dismissGeneration = 0;
+
+const forceCleanup = (el: HTMLElement) => {
+  el.classList.remove('show');
+  el.setAttribute('aria-hidden', 'true');
+  el.removeAttribute('aria-modal');
+  el.style.display = 'none';
+  document.querySelectorAll('.modal-backdrop').forEach((backdrop) => backdrop.remove());
+  document.body.classList.remove('modal-open');
+  document.body.style.overflow = '';
+  document.body.style.paddingRight = '';
+};
+
 const dismiss = () => {
+  const generation = ++dismissGeneration;
   try {
     modalInstance?.hide();
   } catch {
@@ -218,19 +232,24 @@ const dismiss = () => {
   }
   const el = modalRef.value;
   if (el && el.classList.contains('show')) {
-    el.classList.remove('show');
-    el.setAttribute('aria-hidden', 'true');
-    el.removeAttribute('aria-modal');
-    el.style.display = 'none';
-    document.querySelectorAll('.modal-backdrop').forEach((backdrop) => backdrop.remove());
-    document.body.classList.remove('modal-open');
-    document.body.style.overflow = '';
-    document.body.style.paddingRight = '';
+    forceCleanup(el);
+  }
+  // Bootstrap may finish its show transition after this dismiss and re-add
+  // `.show`; re-check once settled, unless show() was called again meanwhile.
+  if (el) {
+    setTimeout(() => {
+      if (generation === dismissGeneration && document.contains(el) && el.classList.contains('show')) {
+        forceCleanup(el);
+      }
+    }, 450);
   }
 };
 
 defineExpose({
-  show: () => modalInstance?.show(),
+  show: () => {
+    dismissGeneration++;
+    modalInstance?.show();
+  },
   hide: dismiss,
 });
 </script>

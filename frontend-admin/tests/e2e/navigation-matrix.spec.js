@@ -5,12 +5,15 @@ import { test, expect } from '@playwright/test';
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe('Navigation State Matrix', () => {
+  // Random suffix: module scope is shared by parallel workers — identical
+  // Date.now() emails raced into duplicate-email 500s (see testimonials.spec).
+  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const testUser = {
-    email: `test-${Date.now()}@example.com`,
+    email: `test-${suffix}@example.com`,
     password: 'Password123!',
     firstName: 'Test',
     lastName: 'User',
-    slug: `test-user-${Date.now()}`
+    slug: `test-user-${suffix}`
   };
 
   test('Guest View: should not see management links', async ({ page }) => {

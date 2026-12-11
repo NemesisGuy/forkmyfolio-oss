@@ -5,7 +5,9 @@ import { test, expect } from '@playwright/test';
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe('Testimonials Page', () => {
-  const timestamp = Date.now();
+  // Random suffix: module scope is shared by the parallel chromium +
+  // authenticated workers — identical Date.now() emails raced into duplicate-email 500s.
+  const timestamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const user = {
     email: `testimonials-test-${timestamp}@example.com`,
     password: 'Password123!',

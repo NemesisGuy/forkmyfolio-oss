@@ -266,7 +266,7 @@ describe('UserSettingsPage.vue (Phase 7.4 §5 regression)', () => {
     );
   });
 
-  // --- K3: Cover Letter card (export.coverletter.public, auto-save) ---
+  // --- K3: Cover Letter card (export.coverletter.public, manual Save) ---
 
   it('renders the cover-letter switch checked when the setting is IN_PDF', async () => {
     const wrapper = await mountPage();
@@ -288,22 +288,34 @@ describe('UserSettingsPage.vue (Phase 7.4 §5 regression)', () => {
     expect(wrapper.find('#coverLetterToggle').element.checked).toBe(false);
   });
 
-  it('auto-saves OFF via settingsApi.update when switched off, without the section Save button', async () => {
+  it('enables Save when the cover-letter switch changes and saves OFF on Save (no auto-save)', async () => {
     vi.mocked(settingsApi.update).mockResolvedValue([
       { name: 'export.coverletter.public', value: 'OFF' },
     ] as never);
     const wrapper = await mountPage();
 
+    const saveBtn = wrapper.find('form button[type="submit"]');
+    expect(saveBtn.attributes('disabled')).toBeDefined();
+
     await wrapper.find('#coverLetterToggle').setValue(false);
+    await flushPromises();
+
+    // Not saved yet — flipping the switch alone must not call the API...
+    expect(settingsApi.update).not.toHaveBeenCalled();
+    // ...but it must light up Save (the owner's reported dead-end).
+    expect(saveBtn.attributes('disabled')).toBeUndefined();
+
+    await wrapper.find('form').trigger('submit');
     await flushPromises();
 
     expect(settingsApi.update).toHaveBeenCalledWith([
       { uuid: 'uuid-coverletter-public', value: 'OFF' },
     ]);
     expect(wrapper.findComponent({ name: 'SuccessModal' }).props('visible')).toBe(true);
+    expect(saveBtn.attributes('disabled')).toBeDefined();
   });
 
-  it('auto-saves IN_PDF via settingsApi.update when switched on', async () => {
+  it('saves IN_PDF on Save when the cover-letter switch is turned on', async () => {
     vi.mocked(settingsApi.getAll).mockResolvedValue([
       { name: 'export.coverletter.public', description: 'Public cover letter', value: 'OFF', uuid: 'uuid-coverletter-public' },
     ] as never);
@@ -313,6 +325,10 @@ describe('UserSettingsPage.vue (Phase 7.4 §5 regression)', () => {
     const wrapper = await mountPage();
 
     await wrapper.find('#coverLetterToggle').setValue(true);
+    await flushPromises();
+    expect(settingsApi.update).not.toHaveBeenCalled();
+
+    await wrapper.find('form').trigger('submit');
     await flushPromises();
 
     expect(settingsApi.update).toHaveBeenCalledWith([
@@ -344,44 +360,41 @@ describe('UserSettingsPage.vue (Phase 7.4 §5 regression)', () => {
     expect(wrapper.find('#coverLetterToggle').element.disabled).toBe(true);
   });
 
-  it('rolls the cover-letter switch back and shows the error modal on FAILURE', async () => {
+  it('keeps the changed value and leaves Save enabled on FAILURE so the user can retry', async () => {
     vi.mocked(settingsApi.update).mockRejectedValueOnce(new Error('500 boom'));
     const wrapper = await mountPage();
 
     await wrapper.find('#coverLetterToggle').setValue(false);
+    await wrapper.find('form').trigger('submit');
     await flushPromises();
 
-    // Optimistic value reverted to the server's IN_PDF state...
-    expect(wrapper.find('#coverLetterToggle').element.checked).toBe(true);
+    // Manual-save flow: the pending change is retained (not rolled back)...
+    expect(wrapper.find('#coverLetterToggle').element.checked).toBe(false);
+    // ...Save stays enabled for a retry...
+    expect(wrapper.find('form button[type="submit"]').attributes('disabled')).toBeUndefined();
     // ...and the failure surfaces via the Error modal, not a silent no-op.
     expect(wrapper.findComponent({ name: 'ErrorModal' }).props('visible')).toBe(true);
   });
 
   // --- Phase 0.31 (TASKS §H1): the owner's Save-button dead-end ---
 
-  it('treats a net-zero section toggle (off then on) as a successful no-op save, not a data mismatch', async () => {
+  it('returns Save to disabled when a section toggle is flipped back to its saved value (net-zero)', async () => {
     const wrapper = await mountPage();
 
-    // Owner's exact flow: flipping a section OFF then back ON is what lit up
-    // the disabled Save button; nothing actually changed by the time they
-    // pressed it.
     const projects = wrapper.find('input[id="switch-portfolio.projects.show"]');
     await projects.setValue(false);
-    await projects.setValue(true);
+    // A real pending change lights up Save immediately.
+    expect(wrapper.find('form button[type="submit"]').attributes('disabled')).toBeUndefined();
 
-    await wrapper.find('form button[type="submit"]').trigger('submit');
+    await projects.setValue(true);
     await flushPromises();
 
-    // No request is sent for an empty delta...
+    // Back at the saved value there is nothing to save: Save/Reset disable
+    // again and no request is (or needs to be) sent.
     expect(settingsApi.update).not.toHaveBeenCalled();
-    // ...and the misleading "Could not save settings due to a data mismatch"
-    // error modal (the owner's dead-end) must NOT appear — a no-op save is a
-    // success.
-    expect(wrapper.findComponent({ name: 'ErrorModal' }).props('visible')).toBe(false);
-    expect(wrapper.findComponent({ name: 'SuccessModal' }).props('visible')).toBe(true);
-    // Dirty flag cleared: Save/Reset return to disabled.
     expect(wrapper.find('form button[type="submit"]').attributes('disabled')).toBeDefined();
     expect(wrapper.find('form button[type="button"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.findComponent({ name: 'ErrorModal' }).props('visible')).toBe(false);
   });
 
   it('still reports a genuine data mismatch when a changed setting has no uuid', async () => {
