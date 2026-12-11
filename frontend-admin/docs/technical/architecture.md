@@ -2,6 +2,8 @@
 
 This document outlines the architectural patterns, principles, and key decisions for the ForkMyFolio Vue.js frontend application. Its purpose is to guide development, ensure consistency, and facilitate onboarding for new contributors.
 
+> **Freshness note (2026-12-11 audit):** this document predates the v1.1+ codebase and file examples below may name `.js` files that are now TypeScript (`src/services/*.ts`; stores remain `.js`). State management is still the custom composable-singleton pattern described in §4.1 (`src/stores/publicPortfolioStore.js`). `pinia` (^3) is declared in `package.json` and listed in the root README stack table, but no store currently calls `createPinia` — treat the source, not the dependency list, as truth. Feature areas added since this doc (job tracker, presentation/Brief-Full, additional projects, Keycloak SSO) are covered in [`docs/FEATURES.md`](../../../docs/FEATURES.md).
+
 ## 1. Guiding Philosophy
 
 The architecture is designed to be:

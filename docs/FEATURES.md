@@ -1,14 +1,15 @@
 # ForkMyFolio — Feature List
 
 **Task:** D1 — feature list for the entire system (what the product does today).
-**Snapshot:** Phase 0.30 feature set; documentation corrected against the
-v1.2.11 code on 2026-11-26 (behaviour claims verified against source).
+**Snapshot:** v1.4.8.3 feature set; documentation corrected against the
+code on 2026-12-11 (behaviour claims verified against source). Earlier
+snapshot: 2026-11-26 (v1.2.11).
 
 ForkMyFolio is a self-hosted, multi-user portfolio platform. Each user builds
-a portfolio (profile, experience, projects, skills, qualifications,
-testimonials) and publishes it as a public website addressed by a personal
-slug. Administrators manage accounts, content and platform settings for the
-whole installation.
+a portfolio (profile, experience, projects, additional projects, skills,
+qualifications, testimonials) and publishes it as a public website addressed
+by a personal slug. Administrators manage accounts, content and platform
+settings for the whole installation.
 
 ---
 
@@ -30,6 +31,14 @@ whole installation.
   provider's client id/secret and issuer URI are configured only in `.env`
   — never in a frontend build. The SPA currently surfaces only the `keycloak`
   provider id; Google and GitHub registrations remain backend-only UI-wise.
+  The same email address can afterwards use either its password **or** SSO
+  interchangeably: on first SSO sign-in the existing local account is linked
+  by email (password, roles, slug and all data preserved), and "Use a
+  different account" (`prompt=login`) forces the identity provider to ask for
+  credentials again. A sticky-logout marker prevents the SPA from silently
+  re-authenticating a user who just logged out. (Identity providers such as
+  Google/GitHub are configured **in Keycloak itself**; the app only talks to
+  the realm.)
 - **Password change** — authenticated users can change their own password
   (`password_last_changed_at` is tracked).
 - **Admin password reset** — an administrator can reset any user's password.
@@ -43,7 +52,10 @@ whole installation.
 - **Rate limiting** — a Bucket4j-based filter throttles public portfolio,
   analytics and download traffic, plus (since v1.2.11) the unauthenticated
   `/auth/login`, `/register` and `/guest-login` endpoints with a per-client-IP
-  budget (default 120 per 5 minutes, env-tunable). `/refresh-token` is exempt
+  budget (default 120 per 5 minutes, env-tunable). Every bucket (auth,
+  guest/authenticated general, download, analytics) is env-configurable via
+  `APP_RATELIMIT_*` capacity/refill/period variables with unchanged defaults
+  (see `.env.example`). `/refresh-token` is exempt
   (every SPA page load probes it; it only consumes a server-issued random
   token). Client-supplied forwarding headers cannot be used to choose a fresh
   bucket.
@@ -84,6 +96,12 @@ All of the following are owned by the signed-in user and managed from the
 - **Projects** — title, description, repo/live URLs, image, media URL,
   manual ordering, visibility, structured **key features** list (ordered
   bullets), skill tagging.
+- **Additional Projects** — a lightweight overflow list (name, one-line
+  summary, tech stack, live/repo links, ordering, `visible` flag) for when an
+  owner has more projects than fit as full cards. Managed via
+  `/api/v1/me/additional-projects`; rendered compactly in Brief/Full exports
+  (gated on the projects presentation section) and under "More projects" on
+  the public projects page; included in backups additively.
 - **Skills** — the user picks from the platform catalogue (§4) and can
   override proficiency level and write a personal description per picked
   skill.
@@ -93,7 +111,12 @@ All of the following are owned by the signed-in user and managed from the
 - **Testimonials** — quote, author name, author title, ordering/visibility.
 - **Section visibility settings** — per-section on/off switches and theme
   (`portfolio.theme` and `portfolio.*.show` keys) that drive both the public
-  site and exports.
+  site and exports. Display Settings also carries the **Cover Letter** switch
+  (`export.coverletter.public` — the same setting as Export Settings): when
+  on (and letter text exists) a "View Cover Letter" button appears on the
+  public portfolio and visitor downloads include the letter. All switches on
+  this page share one manual-save form: any pending change enables
+  **Save Settings**, and one save persists everything together.
 
 ## 4. Skills catalogue (platform-wide)
 
@@ -113,8 +136,11 @@ All of the following are owned by the signed-in user and managed from the
 
 Public pages served for every published slug:
 
-- **Home** — hero/summary, contact links, resume download.
-- **Projects** list + **project detail** page.
+- **Home** — hero/summary, contact links, resume download, and a
+  **View Cover Letter** modal button (only when the owner has letter text
+  *and* enabled `export.coverletter.public`; fail-closed).
+- **Projects** list + **project detail** page, plus the compact
+  **Additional Projects** ("More projects") list when entries are visible.
 - **Skills** (grouped by category with icons), **Experience**,
   **Qualifications**, **Testimonials**.
 - **Contact form** — visitors send a message that lands in the owner's inbox
@@ -143,6 +169,20 @@ portfolio:
   owner-only (404 to visitors) and is not counted as a visitor download.
 - **Export shaping** — `export.mode` (`FULL` / `BRIEF`) and per-section
   `export.section.*` toggles control how much detail the document contains.
+- **Multi-format presentations** — owners can configure three independent
+  presentations of the same profile — **Website**, **Brief CV** and
+  **Full CV** (`PresentationFormat`, distinct from the legacy `export.mode`)
+  — via `GET/PUT /api/v1/me/presentation`: per-format section visibility and
+  ordering, plus **tri-state per-item visibility**
+  (`INCLUDE` / `EXCLUDE` / `INHERIT`) over experience, projects, skills,
+  qualifications and testimonials, shown in a labelled matrix (real item
+  names/descriptions, every owned item listed). A **real preview** renders
+  through the actual export pipeline — including unsaved drafts
+  (`POST /api/v1/me/presentation/preview/{brief,full}`) — for PDF and
+  Markdown. Additional Projects render compactly in Brief/Full when the
+  projects section is included and each entry is `visible`. **PUBLIC
+  (visitor) exports always ignore the owner's presentation configuration**
+  and mirror the public site; OWNER exports honour it.
 - **Visibility contract** — `PUBLIC` exports mirror exactly what the public
   site shows; `OWNER` exports include hidden/preview sections. Downloads are
   counted as visitor statistics.
@@ -182,6 +222,20 @@ portfolio:
   follow-up/interview/assessment dates, recruiter contact, salary
   range/currency/period, applied-at and status-change timestamps.
 - **Notes** — append-only dated notes per application.
+- **Create in any status** — new applications can be created directly in any
+  pipeline status (not just Draft) with an applied date; the backend defaults
+  `appliedAt` sensibly (discovered date, else now) for applied-or-later
+  statuses when none is given.
+- **Filtering & views** — search by company/job title; status filter with an
+  explicit **All** chip (plus per-status chips with counts and a Status
+  dropdown), employment-type and work-arrangement filters, a "Show archived"
+  switch (archived entries are hidden from the unfiltered view by default),
+  sorting by status-change/created/applied/follow-up/deadline, and
+  **Reset filters**. Two views share the same filtered set: card **Grid** and
+  a Kanban **Board** with drag-and-drop status changes (optimistic, with
+  revert-on-failure). **Export CSV** downloads exactly the current filtered
+  selection. A dashboard due-widget surfaces deadlines/follow-ups that need
+  attention.
 
 ## 10. Announcements
 
@@ -243,14 +297,24 @@ portfolio:
 - **Wipe (admin)** — delete all users, portfolios and skills (extreme
   caution; separate confirmed endpoint).
 - Backups are validated before restore (schema/version checks).
+- **Scope** — a backup carries the portfolio domains: profile, projects,
+  additional projects, skills (user picks and, in system backups, the global
+  catalogue), experiences, testimonials, qualifications, effective settings
+  and presentation configuration. Password hashes are restored verbatim
+  (never re-encoded), so backup files are **plaintext JSON containing
+  credential material — handle them as secrets**. Job applications, contact
+  messages, guest passes, visitor statistics and analytics provider configs
+  are **not** part of a backup; a system restore wipes those domains and does
+  not recreate them, so take a database-level backup before a system restore.
 
 ## 15. Administration console
 
 `/admin/*` in the Vue SPA (`requiresAdmin` guard):
 
 - **Dashboard** — platform overview.
-- **Users** — paginated list, create, edit, reset password, deactivate
-  (soft delete).
+- **Users** — paginated list, create, edit (including a validated email
+  change with duplicate guard), reset password, deactivate (soft delete),
+  **restore** a soft-deleted user, and **hard delete** a user permanently.
 - **Messages** — all contact messages across users; delete any.
 - **Settings** — global application settings (bulk update).
 - **PDF settings** — platform default PDF template.
@@ -274,10 +338,14 @@ portfolio:
   health endpoint (internal-only through the bundled proxy). OpenAPI/Swagger
   endpoints are `permitAll` at the backend but are **not routed by the bundled
   nginx proxy** — reach them only on a deliberately exposed backend port.
-- **Databases** — MySQL 8 with **Flyway** migrations (`V1`–`V13` plus `V4_1`,
-  additive and idempotent where possible); **Redis 7** for the `publicPortfolios`
-  cache, which is evicted on every content mutation so public reads are
-  always fresh. (`docker-compose.example.yml` sets
+- **Databases** — MySQL 8 with **Flyway** migrations (`V1`–`V16` plus `V4_1`,
+  additive and idempotent where possible); **Redis 7** hosts the
+  `publicPortfolios` cache **and** the owner-read DTO caches
+  (`OwnerReadCache`: projects, skills, settings, global settings — DTO lists
+  keyed by user UUID, evicted on every mutation including backup restore).
+  Keeping owner reads in shared Redis DTO form means any number of backend
+  replicas behind one Redis/DB cluster serve consistent data — no
+  per-instance cache state. (`docker-compose.example.yml` sets
   `SPRING_JPA_HIBERNATE_DDL_AUTO=update`, overriding the image's Flyway-only
   `none` default.)
 - **Two frontends and a proxy** — Vue 3 admin SPA and Nuxt 4 SSR public site,

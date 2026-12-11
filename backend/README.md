@@ -7,9 +7,11 @@ project overview, deployment, and configuration.
 ## Stack
 
 - Java 21, Spring Boot 3.5 (Spring Security with JWT, Spring Data JPA)
-- MySQL 8 (production), Redis 7 (public-portfolio cache only; Bucket4j
-  rate-limit buckets are in-memory)
-- Flyway migrations (`src/main/resources/db/migration`, `V1`–`V13` + `V4_1`)
+- MySQL 8 (production), Redis 7 (public-portfolio cache **and** owner-read
+  DTO caches — `OwnerReadCache` for projects/skills/settings, evicted on
+  every mutation; Bucket4j rate-limit buckets are in-memory)
+- Flyway migrations (`src/main/resources/db/migration`, `V1`–`V16` + `V4_1`;
+  V14 Keycloak provider, V15 presentation config, V16 additional projects)
 - OpenPDF 3.0.5 + ZXing 3.5.3 for PDF portfolio export (8 selectable
   templates; a 9th legacy class, `metro-dark`, is aliased to `metro-light`)
 - springdoc-openapi (Swagger UI at `/swagger-ui.html` — served by the backend,

@@ -6,8 +6,9 @@ repository. Read this file before making any changes.
 ## Repository status
 
 - This repository (`forkmyfolio-oss`) is **PUBLIC / open source** (MIT).
-- The authoritative release tag is `v1.0.0`. Never rewrite history and never
-  move, delete or re-point the release tag.
+- Releases are immutable git tags (latest at time of writing: `v1.4.8.3`; see
+  `backend/changelog.md`). The guard tags `v1.0.0` and `v1.1.0` must never be
+  moved, deleted or re-published. Never rewrite history.
 
 ## Secrets policy — MANDATORY
 

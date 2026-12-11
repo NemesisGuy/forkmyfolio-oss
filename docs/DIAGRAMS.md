@@ -5,7 +5,9 @@ key user flows, auth flow, export flow and the entity-relationship diagram.
 
 Companion to [`FEATURES.md`](FEATURES.md). Sources of truth: the JPA entities
 in `backend/src/main/java/com/forkmyfolio/model/` and the Flyway migrations
-`V1`–`V13` in `backend/src/main/resources/db/migration/`.
+`V1`–`V16` (+`V4_1`) in `backend/src/main/resources/db/migration/`.
+(Refreshed 2026-12-11 for v1.4.8.3: presentation formats, additional
+projects, owner-read Redis caches, SSO linking/prompt=login.)
 
 ---
 
@@ -28,14 +30,15 @@ flowchart TB
     subgraph API["Spring Boot REST API - /api/v1"]
         AUTH["Auth<br/>/auth, /oauth2"]
         MGMT["Owner management<br/>/me, /management"]
+        PRES["Presentations &amp; additional projects<br/>/me/presentation, /me/additional-projects"]
         PUB["Public reads<br/>/portfolios, /settings, /skills, /policies"]
         ADM["Administration<br/>/admin"]
         ANA["Analytics<br/>/me/analytics, /public/analytics"]
     end
 
     subgraph Data["Data &amp; storage"]
-        DB[("MySQL 8<br/>Flyway V1 to V13 + V4_1")]
-        RD[("Redis 7<br/>publicPortfolios cache")]
+        DB[("MySQL 8<br/>Flyway V1 to V16 + V4_1")]
+        RD[("Redis 7<br/>publicPortfolios + owner-read DTO caches")]
         BKP["Versioned JSON backups<br/>user and system"]
     end
 
@@ -52,11 +55,13 @@ flowchart TB
     N --> PUB
     S --> AUTH
     S --> MGMT
+    S --> PRES
     S --> ANA
     S --> ADM
     AUTH --> P1
     AUTH --> P3
     MGMT --> DB
+    PRES --> DB
     PUB --> DB
     ADM --> DB
     ANA --> DB
@@ -115,14 +120,17 @@ sequenceDiagram
     S->>API: POST /api/v1/auth/register or /login
     API-->>S: Access token plus refresh cookie
     loop Content authoring
-        O->>S: Edit profile, projects, skills, experience
+        O->>S: Edit profile, projects, additional projects, skills, experience
         S->>API: POST, PUT or DELETE /api/v1/me/...
         API->>DB: Persist change
-        API->>R: Evict publicPortfolios cache for slug
+        API->>R: Evict publicPortfolios + owner-read caches
     end
-    O->>S: Toggle is_public and section settings
+    O->>S: Toggle is_public and section settings (incl. cover-letter switch)
     S->>API: PUT /api/v1/me/profile and /me/settings
     API->>DB: Persist visibility flags
+    O->>S: Configure Brief/Full presentation, preview, track job applications
+    S->>API: PUT /me/presentation, POST /me/presentation/preview, /me/job-applications
+    API-->>S: Saved config / rendered preview / application list
     O->>S: Open analytics dashboard
     S->>API: GET /api/v1/me/analytics/summary
     API-->>S: Portfolio metrics
@@ -182,6 +190,7 @@ sequenceDiagram
     API-->>F: New access token
     F->>API: POST /api/v1/auth/logout
     API-->>F: Refresh cookie cleared
+    F->>F: Set sticky-logout marker (no silent SSO re-authentication)
     end
 
     rect rgb(255, 248, 240)
@@ -191,6 +200,8 @@ sequenceDiagram
     API-->>P: Redirect to IdP authorization endpoint
     P-->>API: GET /oauth2/callback/keycloak (through proxy)
     API->>DB: Link or create user (provider id + OIDC claims)
+    API->>DB: Same email on a LOCAL account? Link it - password, roles, slug and data preserved
+    U->>F: "Use a different account" re-runs authorize with prompt=login
     API-->>F: Redirect to /oauth2/redirect?token=<app JWT> + refresh cookie
     F->>API: GET /me with token (mirror of password login)
     F->>F: Publish auth state, navigate to dashboard
@@ -214,10 +225,11 @@ sequenceDiagram
 flowchart TD
     START["Download request<br/>PDF, Markdown, vCard or cover letter"] --> WHO{"Requester is<br/>the portfolio owner?"}
     WHO -->|"Yes"| MODE["Visibility OWNER<br/>includes hidden sections"]
-    WHO -->|"No"| PUBV["Visibility PUBLIC<br/>public filters applied"]
-    MODE --> SET
+    WHO -->|"No"| PUBV["Visibility PUBLIC<br/>public filters applied<br/>owner presentation config IGNORED"]
+    MODE --> PRESCTX["Resolve PresentationContext<br/>WEBSITE/BRIEF/FULL sections + order<br/>per-item tri-state INCLUDE/EXCLUDE/INHERIT"]
+    PRESCTX --> SET
     PUBV --> SET
-    SET["Resolve effective settings<br/>export.mode, export.section.*, template"]
+    SET["Resolve effective settings<br/>export.mode, export.section.*, template<br/>+ visible Additional Projects when projects section included"]
     SET --> TPL{"Format"}
     TPL -->|"PDF"| RENDER["Render with selected template<br/>modern, elegance, classic, metro-light,<br/>executive, modern-minimal, technical, business-card"]
     TPL -->|"Markdown"| MD["Render Markdown document"]
@@ -240,8 +252,10 @@ flowchart TD
 
 ## 5. Entity-relationship diagram
 
-24 diagram blocks: 21 JPA `@Entity` classes plus join tables / value
-collections. Internal `BIGINT` primary keys are paired with external
+27 diagram blocks: 24 JPA `@Entity` classes plus join tables / value
+collections (the three newest entities are `AdditionalProject`,
+`PresentationSectionConfig` and `PresentationItemVisibility` — Flyway
+V15/V16). Internal `BIGINT` primary keys are paired with external
 `UUID` identifiers on user-facing entities (the "internal Long ID / external
 UUID ID" standard). Join tables are shown as entities.
 
@@ -262,6 +276,9 @@ erDiagram
     USERS ||--o{ ANNOUNCEMENTS : sends
     USERS ||--o{ ANNOUNCEMENT_READS : marks
     USERS ||--o{ USER_ANALYTICS_CONFIG : configures
+    USERS ||--o{ ADDITIONAL_PROJECTS : lists
+    USERS ||--o{ PRESENTATION_SECTION_CONFIG : configures
+    USERS ||--o{ PRESENTATION_ITEM_VISIBILITY : sets
     PROJECTS ||--o{ KEY_FEATURES : lists
     PROJECTS ||--o{ PROJECT_SKILLS : contains
     SKILLS ||--o{ PROJECT_SKILLS : tags
@@ -580,6 +597,38 @@ erDiagram
         DATETIME created_at
         DATETIME updated_at
     }
+
+    ADDITIONAL_PROJECTS {
+        BIGINT id PK
+        CHAR uuid UK
+        BIGINT user_id FK
+        VARCHAR name
+        VARCHAR summary
+        VARCHAR tech_stack
+        VARCHAR live_url
+        VARCHAR repo_url
+        INT display_order
+        BOOLEAN visible
+        DATETIME created_at
+        DATETIME updated_at
+    }
+
+    PRESENTATION_SECTION_CONFIG {
+        BIGINT user_id PK, FK
+        VARCHAR format PK
+        VARCHAR section_key PK
+        VARCHAR inclusion
+        INT sort_order
+    }
+
+    PRESENTATION_ITEM_VISIBILITY {
+        BIGINT user_id PK, FK
+        VARCHAR item_type PK
+        CHAR item_uuid PK
+        VARCHAR website_visibility
+        VARCHAR brief_visibility
+        VARCHAR full_visibility
+    }
 ```
 
 Notes:
@@ -591,5 +640,11 @@ Notes:
 - `ANALYTICS_CONFIG` is the platform-wide provider configuration (never
   exposed through the public settings API); `USER_ANALYTICS_CONFIG` is the
   per-user `INHERIT / OWN / DISABLED` override.
-- `user_roles` stores `ADMIN` / `USER` only — the `GUEST` role exists solely
+- `user_roles` stores `ADMIN` / `USER` only - the `GUEST` role exists solely
   inside guest JWTs and is not persisted.
+- `PRESENTATION_SECTION_CONFIG` keys per-user section visibility/order per
+  format (`WEBSITE`/`BRIEF`/`FULL`); `PRESENTATION_ITEM_VISIBILITY` keys
+  tri-state per-item visibility per format by `(item_type, item_uuid)` —
+  missing rows mean `INHERIT` (V15).
+- `ADDITIONAL_PROJECTS` is the lightweight overflow list (V16); `USERS.provider`
+  includes `KEYCLOAK` since V14.

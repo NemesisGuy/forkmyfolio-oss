@@ -1,75 +1,46 @@
-# Nuxt Minimal Starter
+# ForkMyFolio Public Site (Nuxt 4 SSR)
 
-Look at the [Nuxt documentation](https://nuxt.com/docs/getting-started/introduction) to learn more.
+Server-rendered public portfolio site for ForkMyFolio. Anonymous visitors
+see each published portfolio at `/:slug` (home, projects + project detail,
+skills, experience, qualifications, testimonials, contact form), with
+per-portfolio SEO metadata, `robots.txt` and a generated `sitemap.xml`.
+The logged-in owner navbar mirrors the admin SPA menu (Dashboard, Export
+Settings, Presentation, Job Applications, Additional Projects, Analytics)
+via plain anchors to SPA routes — client-side `NuxtLink`s to those routes
+would be swallowed by the `[slug]` catch-all.
 
-## Setup
+See the [root README](../README.md) for deployment, and
+[`docs/FEATURES.md`](../docs/FEATURES.md) for the full feature list.
 
-Make sure to install dependencies:
+## Configuration
+
+Runtime config (`nuxt.config.ts`), all env-driven:
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `NUXT_API_BASE_URL` | Server-side (SSR) backend API base the server fetches from | `http://app:8080/api/v1` |
+| `NUXT_PUBLIC_API_BASE_URL` | Browser-side API base | `/api/v1` |
+| `NUXT_PUBLIC_INDEXABLE` | `true` allows search-engine crawling of public sites | `false` |
+
+## Development
+
+Requires Node 22 (matches the Dockerfile base image).
 
 ```bash
-# npm
-npm install
-
-# pnpm
-pnpm install
-
-# yarn
-yarn install
-
-# bun
-bun install
+npm ci
+npm run dev        # http://localhost:3000
 ```
 
-## Development Server
-
-Start the development server on `http://localhost:3000`:
-
-```bash
-# npm
-npm run dev
-
-# pnpm
-pnpm dev
-
-# yarn
-yarn dev
-
-# bun
-bun run dev
-```
+Point `NUXT_API_BASE_URL` at a running backend (e.g.
+`http://localhost:8080/api/v1`) for local development outside Docker.
 
 ## Production
 
-Build the application for production:
-
 ```bash
-# npm
-npm run build
-
-# pnpm
-pnpm build
-
-# yarn
-yarn build
-
-# bun
-bun run build
+npm run build      # .output/ server bundle
+npm run preview    # local preview of the production build
+npx vitest run     # unit tests
 ```
 
-Locally preview production build:
-
-```bash
-# npm
-npm run preview
-
-# pnpm
-pnpm preview
-
-# yarn
-yarn preview
-
-# bun
-bun run preview
-```
-
-Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
+In the Docker stack this app runs behind the bundled nginx proxy, which
+routes public paths here and `/api/**` + `/oauth2/**` to the backend.

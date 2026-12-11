@@ -92,7 +92,8 @@
 
             <!-- Cover Letter (K3): controls the SAME setting as the Export
                  Settings page's "Include in visitors' downloads" switch
-                 (export.coverletter.public). Auto-saves on change. -->
+                 (export.coverletter.public). Manual save: part of the same
+                 form as Section Visibility (unified in v1.4.8.2). -->
             <div class="card glass-card mb-4">
               <div class="card-header">
                 <h5 class="mb-0">Cover Letter</h5>

@@ -10,7 +10,7 @@ optional web analytics, and full account backup/restore.
 > release notes. **Live demo:** <https://forkmyfolio.nemesisnet.co.za/nemesis>.
 
 [![Live Demo](https://img.shields.io/badge/Live-Demo-brightgreen?style=for-the-badge)](https://forkmyfolio.nemesisnet.co.za/nemesis)
-[![Latest Release](https://img.shields.io/badge/release-v1.4.2-blue?style=for-the-badge)](https://github.com/NemesisGuy/forkmyfolio-oss/releases/tag/v1.4.2)
+[![Latest Release](https://img.shields.io/badge/release-v1.4.8.3-blue?style=for-the-badge)](https://github.com/NemesisGuy/forkmyfolio-oss/releases/tag/v1.4.8.3)
 [![License](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)](LICENSE)
 
 ## Screenshots
@@ -29,9 +29,14 @@ optional web analytics, and full account backup/restore.
 
 ## Core functionality
 
-- **Portfolio management** — profile, skills, projects, experience,
+- **Portfolio management** - profile, skills, projects (including a
+  lightweight **Additional Projects** overflow list), experience,
   qualifications, testimonials, and site settings, managed per user through
   the administration dashboard.
+- **Multi-format presentations** - owners configure independent Website /
+  Brief CV / Full CV presentations (per-format sections, ordering and
+  per-item tri-state visibility) with a real export-pipeline preview;
+  visitor (PUBLIC) exports always mirror the public site.
 - **Public portfolio sites** — each user's portfolio is served as a
   server-rendered (SSR) public website addressed by slug, including
   `robots.txt` and `sitemap.xml` generation and a configurable
@@ -42,8 +47,10 @@ optional web analytics, and full account backup/restore.
   registration, login, logout, and password verification endpoints.
 - **Guest passes** — time-limited guest access to protected portfolio
   content via guest login.
-- **Job application tracker** — users can record and track job
-  applications.
+- **Job application tracker** - users can record and track job applications
+  in a 13-state pipeline, with search/filters (including an "All" view),
+  a drag-and-drop Kanban board, a due-date dashboard widget, and CSV export
+  of the current filtered selection.
 - **Announcements** — administrator-published announcements.
 - **Web analytics** — integration with **Umami** and **Google Analytics 4**
   (GA4); analytics provider credentials are stored encrypted at rest
