@@ -88,6 +88,35 @@ class RestoreServiceImplTest {
 
                 backupDomain.setQualifications(List.of(new Qualification()));
                 backupDomain.setTestimonials(List.of(new Testimonial()));
+
+                // restoreUserFromBackup reloads the managed user inside its
+                // transaction (detached-target fix, DEV UAT 2026-12-11).
+                lenient().when(userRepository.findById(1L)).thenReturn(Optional.of(testUser));
+        }
+
+        @Test
+        void restoreUserFromBackup_reloadsManagedUserById() {
+                // The detached instance passed in must NOT be the one mutated:
+                // performRestore has to run against the managed reload.
+                User managedUser = new User();
+                managedUser.setId(1L);
+                managedUser.setEmail("test@example.com");
+                managedUser.setUserSkills(new HashSet<>());
+                managedUser.setProjects(new HashSet<>());
+                managedUser.setExperiences(new HashSet<>());
+                managedUser.setQualifications(new HashSet<>());
+                managedUser.setTestimonials(new HashSet<>());
+                managedUser.setAdditionalProjects(new HashSet<>());
+                when(userRepository.findById(1L)).thenReturn(Optional.of(managedUser));
+                when(skillRepository.findAll()).thenReturn(Collections.emptyList());
+                when(skillRepository.save(any(Skill.class)))
+                                .thenAnswer(invocation -> invocation.getArgument(0));
+
+                restoreService.restoreUserFromBackup(testUser, backupDomain);
+
+                verify(userRepository, times(1)).findById(1L);
+                assertThat(managedUser.getPortfolioProfile()).isNotNull();
+                assertThat(testUser.getPortfolioProfile()).isNull();
         }
 
         @Test

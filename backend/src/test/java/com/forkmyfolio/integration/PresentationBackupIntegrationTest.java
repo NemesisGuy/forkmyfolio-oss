@@ -57,8 +57,13 @@ public class PresentationBackupIntegrationTest extends AbstractMySqlIntegrationT
         PresentationContext before = presentationConfigService.resolve(owner,
                 com.forkmyfolio.model.enums.PresentationFormat.FULL);
 
-        PortfolioBackup backup = backupService.createBackupForUser(owner);
+        // Build the backup from the DB-loaded user (UUID overload): the seeded
+        // `owner` instance is detached with stale empty collections, which
+        // produced an experience-less backup that only "passed" because the
+        // old restore also failed to delete the live row (audit 2026-12-11).
+        PortfolioBackup backup = backupService.createBackupForUser(owner.getUuid());
         assertThat(backup.getPresentation()).isNotNull();
+        assertThat(backup.getExperiences()).isNotEmpty();
         assertThat(backup.getPresentation().getSections()).isNotEmpty();
         assertThat(backup.getPresentation().getItems()).isNotEmpty();
         PortfolioBackupDto dto = backupMapper.toDto(backup);
@@ -84,7 +89,7 @@ public class PresentationBackupIntegrationTest extends AbstractMySqlIntegrationT
     @Test
     void legacyBackupWithoutPresentationBlockRestoresCleanly() {
         configure(false, "EXCLUDE");
-        PortfolioBackup backup = backupService.createBackupForUser(owner);
+        PortfolioBackup backup = backupService.createBackupForUser(owner.getUuid());
         PortfolioBackupDto legacy = backupMapper.toDto(backup);
         legacy.setPresentation(null); // pre-Phase-1 file
 

@@ -66,6 +66,10 @@ public class TestimonialMapper {
             return null;
         }
         Testimonial testimonial = new Testimonial();
+        // Preserve the backed-up UUID (audit 2026-12-11): presentation item
+        // visibility is keyed by item UUID, so regenerating it on restore
+        // silently orphaned every testimonial's visibility config.
+        testimonial.setUuid(dto.getUuid());
         testimonial.setQuote(dto.getQuote());
         testimonial.setAuthorName(dto.getAuthorName());
         testimonial.setAuthorTitle(dto.getAuthorTitle());

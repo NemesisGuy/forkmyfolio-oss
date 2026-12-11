@@ -177,6 +177,9 @@ public class AdminBackupController {
         // Map to domain at the boundary
         PortfolioBackup domainBackup = backupMapper.toDomain(backupFile.getData(), targetUser);
 
+        // Audit 2026-12-11: single-user restore is destructive — it must carry
+        // the same password re-verification as download/system-restore.
+        requireBackupReVerification(userService.getCurrentAuthenticatedUser());
         restoreService.restoreUserFromBackup(targetUser, domainBackup);
 
         log.info("Successfully restored portfolio for user: {}", targetUser.getEmail());
@@ -186,6 +189,9 @@ public class AdminBackupController {
     @DeleteMapping("/wipe")
     @Operation(summary = "Wipe all data from the system", description = "THIS IS A HIGHLY DESTRUCTIVE OPERATION. It deletes all users, portfolios, skills, and other associated data from the database. Use with extreme caution.")
     public ResponseEntity<Void> wipeSystemData() {
+        // Audit 2026-12-11: the most destructive endpoint must not be the one
+        // operation exempt from password re-verification.
+        requireBackupReVerification(userService.getCurrentAuthenticatedUser());
         log.warn("ADMIN-INITIATED DATA WIPE. ALL DATA WILL BE DELETED.");
         restoreService.wipeAllData();
         log.warn("System data wipe completed successfully.");

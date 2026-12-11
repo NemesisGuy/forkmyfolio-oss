@@ -1,0 +1,13 @@
+# Line-ending policy: LF everywhere in the repo (audit 2026-12-11).
+# Flyway checksums are sensitive to CRLF/LF flips in migration SQL, so pin
+# migrations to LF explicitly. Existing files renormalise when next touched.
+* text=auto eol=lf
+backend/src/main/resources/db/migration/*.sql text eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary

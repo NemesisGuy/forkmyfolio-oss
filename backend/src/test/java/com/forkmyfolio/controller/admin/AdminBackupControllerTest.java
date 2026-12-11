@@ -58,7 +58,12 @@ class AdminBackupControllerTest {
 
         @BeforeEach
         void setUp() {
-                mockMvc = MockMvcBuilders.standaloneSetup(adminBackupController).build();
+                // Register the real handler so PermissionDeniedException maps to
+                // 403 exactly as in production (standalone MockMvc otherwise
+                // swallows unhandled exceptions into a 500 response).
+                mockMvc = MockMvcBuilders.standaloneSetup(adminBackupController)
+                                .setControllerAdvice(new com.forkmyfolio.exception.GlobalExceptionHandler())
+                                .build();
                 User admin = new User();
                 admin.setId(1L);
                 admin.setEmail("admin@example.com");
@@ -167,7 +172,8 @@ class AdminBackupControllerTest {
                 doNothing().when(backupValidationService).validateBackup(any(), eq("user_backup"));
                 doNothing().when(restoreService).restoreUserFromBackup(any(), any());
 
-                mockMvc.perform(multipart("/api/v1/admin/backup/restore/user/{userUuid}", userUuid).file(file))
+                mockMvc.perform(multipart("/api/v1/admin/backup/restore/user/{userUuid}", userUuid).file(file)
+                                .header("X-Backup-Token", "test-backup-token"))
                                 .andExpect(status().isNoContent());
 
                 verify(restoreService, times(1)).restoreUserFromBackup(eq(targetUser),
@@ -178,9 +184,44 @@ class AdminBackupControllerTest {
         void wipeSystemData_shouldWipeData() throws Exception {
                 doNothing().when(restoreService).wipeAllData();
 
-                mockMvc.perform(delete("/api/v1/admin/backup/wipe"))
+                mockMvc.perform(delete("/api/v1/admin/backup/wipe")
+                                .header("X-Backup-Token", "test-backup-token"))
                                 .andExpect(status().isNoContent());
 
                 verify(restoreService, times(1)).wipeAllData();
+        }
+
+        // Audit 2026-12-11: restore/user and wipe were the two admin backup
+        // operations exempt from password re-verification. Both must now
+        // reject a missing/invalid backup token (403 via GlobalExceptionHandler)
+        // BEFORE touching data.
+        @Test
+        void restoreSingleUser_withInvalidBackupToken_rejectedAndNeverRestores() throws Exception {
+                UUID userUuid = UUID.randomUUID();
+                String jsonContent = "{\"meta\":{\"version\":\"2.0.0\",\"type\":\"user_backup\"},\"data\":{}}";
+                MockMultipartFile file = new MockMultipartFile("file", "backup.json", MediaType.APPLICATION_JSON_VALUE,
+                                jsonContent.getBytes(StandardCharsets.UTF_8));
+
+                when(userService.getUserByUuid(eq(userUuid))).thenReturn(new User());
+                when(backupMapper.toDomain(any(com.forkmyfolio.dto.backup.BackupMetaDto.class)))
+                                .thenReturn(new com.forkmyfolio.model.BackupMetadata());
+                when(backupMapper.toDomain(any(com.forkmyfolio.dto.response.PortfolioBackupDto.class), any(User.class)))
+                                .thenReturn(new com.forkmyfolio.model.PortfolioBackup());
+                doNothing().when(backupValidationService).validateBackup(any(), eq("user_backup"));
+                when(jwtTokenProvider.isBackupTokenValid(any(), eq(1L))).thenReturn(false);
+
+                mockMvc.perform(multipart("/api/v1/admin/backup/restore/user/{userUuid}", userUuid).file(file)
+                                .header("X-Backup-Token", "bad-token"))
+                                .andExpect(status().isForbidden());
+
+                verify(restoreService, never()).restoreUserFromBackup(any(), any());
+        }
+
+        @Test
+        void wipeSystemData_withoutBackupToken_rejectedAndNeverWipes() throws Exception {
+                mockMvc.perform(delete("/api/v1/admin/backup/wipe"))
+                                .andExpect(status().isForbidden());
+
+                verify(restoreService, never()).wipeAllData();
         }
 }

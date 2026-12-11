@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.4] - 2026-12-11
+
+### 🐛 Fixes
+
+- **Backup password re-verification now covers every destructive admin
+  operation.** Single-user restore and system wipe previously required only
+  the ADMIN role; both now require the same short-lived backup token
+  (`X-Backup-Token`) as download and system restore. The admin UI acquires
+  the token (password prompt) before these actions too.
+- **Admin single-user restore no longer 500s.** It passed a detached user
+  into the restore transaction, whose lazy collections threw
+  `LazyInitializationException` on every real call (mocked tests masked it).
+  The managed user is now reloaded inside the restore transaction.
+- **Qualification/Testimonial UUIDs survive restore.** Their backup mappers
+  wrote the UUID to the DTO but dropped it on the way back, so presentation
+  item visibility for those types was silently orphaned after any restore.
+
+### 🔧 Internal
+
+- Maven wrapper (`backend/mvnw`, pinned 3.9.6), `.gitattributes` LF pinning
+  for Flyway SQL, frontend package metadata hygiene, Woodpecker CI pipeline
+  scaffold (`.woodpecker.yml`; activation on the owner's self-hosted
+  Woodpecker/Gitea is tracked as deferred setup).
+
 ## [1.4.8.3] - 2026-12-11
 
 ### ✨ Features

@@ -95,6 +95,10 @@ public class QualificationMapper {
             return null;
         }
         Qualification qualification = new Qualification();
+        // Preserve the backed-up UUID (audit 2026-12-11): presentation item
+        // visibility is keyed by item UUID, so regenerating it on restore
+        // silently orphaned every qualification's visibility config.
+        qualification.setUuid(dto.getUuid());
         qualification.setUser(user);
         qualification.setQualificationName(dto.getQualificationName());
         qualification.setInstitutionName(dto.getInstitutionName());

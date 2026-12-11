@@ -176,18 +176,24 @@ export const restoreSystemBackup = (formData: FormData, backupToken?: string): P
 /**
  * Uploads a user backup file to restore a single user's portfolio.
  */
-export const restoreSingleUserBackup = (userUuid: string, formData: FormData): Promise<void> => {
+export const restoreSingleUserBackup = (userUuid: string, formData: FormData, backupToken?: string): Promise<void> => {
+  const headers: Record<string, string> = {};
+  if (backupToken) headers['X-Backup-Token'] = backupToken;
   return fetchWithAuth<void>(`/admin/backup/restore/user/${userUuid}`, {
     method: 'POST',
     body: formData,
+    headers
   });
 };
 
 /**
  * Wipes all data from the system.
  */
-export const wipeSystemData = (): Promise<void> => {
+export const wipeSystemData = (backupToken?: string): Promise<void> => {
+  const headers: Record<string, string> = {};
+  if (backupToken) headers['X-Backup-Token'] = backupToken;
   return fetchWithAuth<void>('/admin/backup/wipe', {
     method: 'DELETE',
+    headers
   });
 };

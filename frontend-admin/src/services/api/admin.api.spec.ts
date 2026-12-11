@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fetchWithAuth } from './apiClient';
-import { restoreUser, hardDeleteUser, deleteAdminUser } from './admin.api';
+import { restoreUser, hardDeleteUser, deleteAdminUser, restoreSingleUserBackup, wipeSystemData } from './admin.api';
 
 vi.mock('./apiClient', () => ({
   fetchWithAuth: vi.fn(),
@@ -56,6 +56,33 @@ describe('admin.api user lifecycle actions', () => {
     });
     expect(fetchWithAuth).toHaveBeenNthCalledWith(2, '/admin/users/user-789/hard', {
       method: 'DELETE',
+    });
+  });
+
+  // Audit 2026-12-11: single-user restore and wipe now require the same
+  // password re-verification (X-Backup-Token) as download/system-restore.
+  it('restoreSingleUserBackup sends the backup token header', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(undefined);
+    const formData = new FormData();
+    formData.append('file', new File(['{}'], 'backup.json'));
+
+    await restoreSingleUserBackup('user-9', formData, 'tok-123');
+
+    expect(fetchWithAuth).toHaveBeenCalledWith('/admin/backup/restore/user/user-9', {
+      method: 'POST',
+      body: formData,
+      headers: { 'X-Backup-Token': 'tok-123' },
+    });
+  });
+
+  it('wipeSystemData sends the backup token header', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(undefined);
+
+    await wipeSystemData('tok-456');
+
+    expect(fetchWithAuth).toHaveBeenCalledWith('/admin/backup/wipe', {
+      method: 'DELETE',
+      headers: { 'X-Backup-Token': 'tok-456' },
     });
   });
 

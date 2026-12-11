@@ -61,7 +61,15 @@ public class RestoreServiceImpl implements RestoreService {
     @Transactional
     public void restoreUserFromBackup(User targetUser, com.forkmyfolio.model.PortfolioBackup backupData) {
         log.info("Admin initiating restore for user: {}", targetUser.getEmail());
-        performRestore(targetUser, backupData);
+        // The caller loaded targetUser in its own (now closed) session, so it
+        // arrives detached and performRestore's lazy collections throw
+        // LazyInitializationException (found by DEV UAT 2026-12-11 — admin
+        // single-user restore 500'd on every real call; mocked tests masked
+        // it). Reload the managed instance inside this transaction.
+        User managedUser = userRepository.findById(targetUser.getId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "User not found for restore: " + targetUser.getId()));
+        performRestore(managedUser, backupData);
     }
 
     @Override

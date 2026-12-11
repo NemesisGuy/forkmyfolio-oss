@@ -306,6 +306,9 @@ portfolio:
   messages, guest passes, visitor statistics and analytics provider configs
   are **not** part of a backup; a system restore wipes those domains and does
   not recreate them, so take a database-level backup before a system restore.
+  Every destructive admin operation (system download, system restore,
+  single-user restore, wipe) requires password re-verification (backup
+  token); there is no admin-role-only path around it.
 
 ## 15. Administration console
 

@@ -144,7 +144,7 @@ const errorMessage = ref('');
 const successMessage = ref('');
 const backupToken = ref<string | null>(localStorage.getItem('backupToken') || null);
 const passwordModalVisible = ref(false);
-const pendingTokenResolver = ref<null | { resolve: (t:string|null)=>void; reject: (e:any)=>void }>(null);
+const pendingTokenResolver = ref<null | { resolve: (t:string|null)=>void; reject: (e:unknown)=>void }>(null);
 
 // --- User Selection State ---
 const allUsers = ref([]);
@@ -270,11 +270,13 @@ const executeConfirmedAction = async () => {
   errorMessage.value = '';
   successMessage.value = '';
 
-  // System restore needs a backup token. Acquire it BEFORE the LoadingModal
+  // Every destructive action needs a backup token (backend enforces password
+  // re-verification on system restore, single-user restore AND wipe — audit
+  // 2026-12-11 closed the latter two gaps). Acquire it BEFORE the LoadingModal
   // opens — password verification is interactive and must not be covered by
   // the loading overlay.
   let restoreToken: string | undefined = undefined;
-  if (action === 'restoreSystem') {
+  if (action === 'restoreSystem' || action === 'restoreUser' || action === 'wipeSystem') {
     try {
       restoreToken = (await ensureBackupToken()) || undefined;
     } catch (err) {
@@ -291,10 +293,10 @@ const executeConfirmedAction = async () => {
         await handleSystemRestore(restoreToken);
         break;
       case 'restoreUser':
-        await handleUserRestore();
+        await handleUserRestore(restoreToken);
         break;
       case 'wipeSystem':
-        await handleWipeSystem();
+        await handleWipeSystem(restoreToken);
         break;
     }
   } catch (err) {
@@ -315,19 +317,19 @@ const handleSystemRestore = async (token?: string) => {
   if (systemRestoreInput.value) systemRestoreInput.value.value = '';
 };
 
-const handleUserRestore = async () => {
+const handleUserRestore = async (token?: string) => {
   if (!userRestoreFile.value) throw new Error('No user restore file selected.');
   if (!selectedUserUuid.value) throw new Error('No user selected for restore.');
   const formData = new FormData();
   formData.append('file', userRestoreFile.value);
-  await restoreSingleUserBackup(selectedUserUuid.value, formData);
+  await restoreSingleUserBackup(selectedUserUuid.value, formData, token);
   successMessage.value = 'User portfolio has been successfully restored.';
   userRestoreFile.value = null;
   if (userRestoreInput.value) userRestoreInput.value.value = '';
 };
 
-const handleWipeSystem = async () => {
-  await wipeSystemData();
+const handleWipeSystem = async (token?: string) => {
+  await wipeSystemData(token);
   successMessage.value = 'The system has been completely wiped.';
 };
 
