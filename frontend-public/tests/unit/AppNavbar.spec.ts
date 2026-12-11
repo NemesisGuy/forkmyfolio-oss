@@ -40,6 +40,11 @@ const OWNER_ONLY_ITEMS = [
   'My Public Page',
   'Display Settings',
   'PDF Settings',
+  'Export Settings',
+  'Presentation',
+  'Job Applications',
+  'Additional Projects',
+  'Analytics',
 ];
 
 const stubFetchFor = (user: typeof OWNER) => {
@@ -137,6 +142,35 @@ describe('AppNavbar.vue (Nuxt) guest menu gating (v1.2.11 guest-pass fix)', () =
     expect(toggle).toContain('Mike');
     expect(toggle).not.toContain('Guest');
 
+    wrapper.unmount();
+  });
+
+  // K4 parity (owner report 2026-12-11): the public-page menu stopped at PDF
+  // Settings, so Job Applications was unreachable from a portfolio page
+  // unless the owner went via My Dashboard. A plain USER (roles: ['USER'],
+  // not ADMIN) must get both the direct icon link and the dropdown item.
+  it('offers a direct Job Applications link and full manage menu to a non-admin USER', async () => {
+    const wrapper = await mountNavbar(OWNER);
+
+    const direct = wrapper.find('a[title="Job Applications"]');
+    expect(direct.exists()).toBe(true);
+    expect(direct.attributes('href')).toBe('/mike/manage/job-tracker');
+
+    const hrefs = userMenu(wrapper)
+      .findAll('a.dropdown-item')
+      .map((node) => node.attributes('href'));
+    expect(hrefs).toContain('/mike/manage/settings/export');
+    expect(hrefs).toContain('/mike/manage/presentation');
+    expect(hrefs).toContain('/mike/manage/job-tracker');
+    expect(hrefs).toContain('/mike/manage/additional-projects');
+    expect(hrefs).toContain('/mike/manage/analytics');
+
+    wrapper.unmount();
+  });
+
+  it('hides the direct Job Applications link from a guest session', async () => {
+    const wrapper = await mountNavbar(GUEST);
+    expect(wrapper.find('a[title="Job Applications"]').exists()).toBe(false);
     wrapper.unmount();
   });
 });

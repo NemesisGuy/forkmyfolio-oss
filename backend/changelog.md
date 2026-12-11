@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.1] - 2026-12-11
+
+### 🐛 Fixes
+
+- **Public (Nuxt) navbar menu parity.** The logged-in user menu on public
+  portfolio pages now includes Export Settings, Presentation, Job Applications,
+  Additional Projects and Analytics (previously it stopped at PDF Settings),
+  plus a direct Job Applications icon link — for every non-guest user, not
+  just admins.
+
 ## [1.4.8] - 2026-12-11
 
 ### ✨ Features

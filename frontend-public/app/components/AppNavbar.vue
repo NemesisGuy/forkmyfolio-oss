@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { UserCircle, LayoutDashboard, IdCard, Ticket, Home, SlidersHorizontal, FileText, LogOut, MessageCircle } from 'lucide-vue-next';
+import { UserCircle, LayoutDashboard, IdCard, Ticket, Home, SlidersHorizontal, FileText, LogOut, MessageCircle, Download, LayoutTemplate, Briefcase, BarChart3, ListPlus } from 'lucide-vue-next';
 import ThemeToggle from '~/components/ThemeToggle.vue';
 import ConfirmModal from '~/components/modals/ConfirmModal.vue';
 import { useTheme } from '~/composables/useTheme';
@@ -314,6 +314,15 @@ onUnmounted(() => {
                 </a>
               </li>
 
+              <!-- Direct Job Applications access (K4 twin): SPA routes need a
+                   full-page anchor; client-side nav would hit the [slug] catch-all. -->
+              <li v-if="!isGuest" class="nav-item">
+                <a :href="`/${authUser?.slug}/manage/job-tracker`" class="nav-link"
+                   title="Job Applications" @click="collapseNavbar">
+                  <Briefcase class="fs-5" />
+                </a>
+              </li>
+
               <li class="nav-item dropdown">
                 <a id="navbarUserDropdown" aria-expanded="false"
                    class="nav-link dropdown-toggle d-flex align-items-center"
@@ -365,6 +374,36 @@ onUnmounted(() => {
                   <li v-if="!isGuest">
                     <a :href="`/${authUser?.slug}/manage/settings/pdf`" class="dropdown-item">
                       <FileText class="me-2" />PDF Settings
+                    </a>
+                  </li>
+                  <!-- K4/K2/K3 parity with the admin SPA navbar: this menu is
+                       what owners actually see on public portfolio pages, so
+                       it must carry the same owner-only destinations for
+                       every USER (not just admins). Plain anchors: these are
+                       Vue-SPA routes (see vueAppBoundary). -->
+                  <li v-if="!isGuest">
+                    <a :href="`/${authUser?.slug}/manage/settings/export`" class="dropdown-item">
+                      <Download class="me-2" />Export Settings
+                    </a>
+                  </li>
+                  <li v-if="!isGuest">
+                    <a :href="`/${authUser?.slug}/manage/presentation`" class="dropdown-item">
+                      <LayoutTemplate class="me-2" />Presentation
+                    </a>
+                  </li>
+                  <li v-if="!isGuest">
+                    <a :href="`/${authUser?.slug}/manage/job-tracker`" class="dropdown-item">
+                      <Briefcase class="me-2" />Job Applications
+                    </a>
+                  </li>
+                  <li v-if="!isGuest">
+                    <a :href="`/${authUser?.slug}/manage/additional-projects`" class="dropdown-item">
+                      <ListPlus class="me-2" />Additional Projects
+                    </a>
+                  </li>
+                  <li v-if="!isGuest">
+                    <a :href="`/${authUser?.slug}/manage/analytics`" class="dropdown-item">
+                      <BarChart3 class="me-2" />Analytics
                     </a>
                   </li>
                   <li>
