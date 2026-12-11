@@ -35,4 +35,7 @@ public class PortfolioDto {
 
     @Schema(description = "A list of the user's visible testimonials.")
     private List<TestimonialDto> testimonials;
+
+    @Schema(description = "A list of the user's visible additional projects, in display order.")
+    private List<AdditionalProjectDto> additionalProjects;
 }

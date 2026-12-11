@@ -38,6 +38,7 @@ const form = ref({
   salaryCurrency: '',
   salaryPeriod: '',
   status: 'DRAFT' as ApplicationStatus,
+  appliedAt: '',
   visible: false,
   initialNote: '' // Only for creation
 });
@@ -87,6 +88,7 @@ watch(() => props.modelValue, (newVal) => {
         salaryCurrency: app.salaryCurrency || '',
         salaryPeriod: app.salaryPeriod || '',
         status: app.status,
+        appliedAt: (app.appliedAt || '').slice(0, 16),
         visible: app.visible ?? false,
         initialNote: '' // Notes are managed in the details view
       };
@@ -113,6 +115,7 @@ watch(() => props.modelValue, (newVal) => {
         salaryCurrency: '',
         salaryPeriod: '',
         status: 'DRAFT',
+        appliedAt: '',
         visible: false,
         initialNote: ''
       };
@@ -159,14 +162,15 @@ const save = () => {
       salaryCurrency: omitBlank(form.value.salaryCurrency),
       salaryPeriod: omitBlank(form.value.salaryPeriod),
       status: form.value.status,
+      appliedAt: omitBlank(form.value.appliedAt),
       // Explicit user choice — the backend preserves visibility when this is
       // omitted, and applies it when present.
       visible: form.value.visible
     } as UpdateJobApplicationRequest;
     emit('save', payload);
   } else {
-    // Backend create contract has NO status field (the service defaults to
-    // DRAFT); sending one would be silently dropped, so don't pretend.
+    // Backend create contract now accepts status + appliedAt alongside the
+    // TRK-400 keys (status defaults to DRAFT in the form).
     const payload = {
       jobTitle: form.value.jobTitle,
       companyName: form.value.companyName,
@@ -187,6 +191,8 @@ const save = () => {
       salaryRange: omitBlank(form.value.salaryRange),
       salaryCurrency: omitBlank(form.value.salaryCurrency),
       salaryPeriod: omitBlank(form.value.salaryPeriod),
+      status: form.value.status,
+      appliedAt: omitBlank(form.value.appliedAt),
       initialNote: omitBlank(form.value.initialNote)
     } as CreateJobApplicationRequest;
     emit('save', payload);
@@ -262,11 +268,15 @@ const save = () => {
                 <label for="resume-version" class="form-label">Resume version</label>
                 <input type="text" class="form-control" id="resume-version" v-model="form.resumeVersion" placeholder="e.g. Standard-v1">
               </div>
-              <div class="col-md-6 mb-3" v-if="isEditing">
+              <div class="col-md-6 mb-3">
                 <label for="status" class="form-label">Status</label>
                 <select class="form-select" id="status" v-model="form.status">
                   <option v-for="opt in statusOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
                 </select>
+              </div>
+              <div class="col-md-6 mb-3">
+                <label for="applied-at" class="form-label">Applied date</label>
+                <input type="datetime-local" class="form-control" id="applied-at" v-model="form.appliedAt">
               </div>
               <div class="col-md-6 mb-3" v-if="isEditing">
                 <label class="form-label d-block">Visibility</label>

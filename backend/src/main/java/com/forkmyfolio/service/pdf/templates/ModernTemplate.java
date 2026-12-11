@@ -2,6 +2,7 @@ package com.forkmyfolio.service.pdf.templates;
 
 import com.forkmyfolio.util.ExperienceOrdering;
 
+import com.forkmyfolio.model.AdditionalProject;
 import com.forkmyfolio.model.Experience;
 import com.forkmyfolio.model.PortfolioProfile;
 import com.forkmyfolio.model.Project;
@@ -298,6 +299,18 @@ public class ModernTemplate implements PortfolioPdfTemplate {
 
         addSectionWithItemsToCell(cell, "Projects", data.projects(), ctx, firstSection,
                 (target, proj) -> populateProjectCell(target, proj, ctx, brief));
+
+        // K2 (§26b): compact Additional Projects block after Projects,
+        // reusing the section/item helpers. Never renders when empty.
+        if (data.additionalProjects() != null && !data.additionalProjects().isEmpty()) {
+            java.util.List<AdditionalProject> additional = data.additionalProjects().stream()
+                    .filter(ap -> ap != null && ap.getName() != null && !ap.getName().isBlank())
+                    .collect(Collectors.toList());
+            if (!additional.isEmpty()) {
+                addSectionWithItemsToCell(cell, "Additional Projects", additional, ctx, firstSection,
+                        (target, ap) -> populateAdditionalProjectCell(target, ap, ctx));
+            }
+        }
 
         // Phase 8.5 (DEF-4): testimonials block — this legacy template remained
         // selectable but silently omitted testimonials. Same semantics as
@@ -683,6 +696,74 @@ public class ModernTemplate implements PortfolioPdfTemplate {
                 bullet.setLeading(0, 1.4f);
                 cell.addElement(bullet);
             }
+        }
+    }
+
+    /** K2 (§26b): one compact additional-project line — linked name, summary/tech, visible URLs. */
+    private void populateAdditionalProjectCell(PdfPCell cell, AdditionalProject project,
+            PdfGenerationService.PdfContext ctx) throws DocumentException {
+        String projectUrl = null;
+        if (project.getLiveUrl() != null && !project.getLiveUrl().isBlank()) {
+            projectUrl = project.getLiveUrl().trim();
+        } else if (project.getRepoUrl() != null && !project.getRepoUrl().isBlank()) {
+            projectUrl = project.getRepoUrl().trim();
+        }
+        boolean linked = projectUrl != null;
+        Chunk titleChunk = new Chunk(project.getName().trim(),
+                new Font(ctx.itemTitleFont, 12, Font.NORMAL, linked ? ACCENT_COLOR : PRIMARY_COLOR));
+        if (linked) {
+            titleChunk.setAnchor(projectUrl);
+            titleChunk.setUnderline(1f, -2);
+        }
+        Paragraph titleParagraph = new Paragraph(titleChunk);
+        titleParagraph.setLeading(0, 1.4f);
+        titleParagraph.setSpacingAfter(2);
+        cell.addElement(titleParagraph);
+
+        StringBuilder detail = new StringBuilder();
+        if (project.getSummary() != null && !project.getSummary().isBlank()) {
+            detail.append(project.getSummary().trim());
+        }
+        if (project.getTechStack() != null && !project.getTechStack().isBlank()) {
+            if (detail.length() > 0) {
+                detail.append(" ");
+            }
+            detail.append("(").append(project.getTechStack().trim()).append(")");
+        }
+        if (detail.length() > 0) {
+            Paragraph detailLine = new Paragraph(detail.toString(),
+                    new Font(ctx.itemSubtitleFont, 9, Font.NORMAL, SECONDARY_COLOR));
+            detailLine.setLeading(0, 1.4f);
+            detailLine.setSpacingAfter(2);
+            cell.addElement(detailLine);
+        }
+
+        Paragraph links = new Paragraph();
+        links.setLeading(0, 1.4f);
+        boolean hasLink = false;
+        if (project.getLiveUrl() != null && !project.getLiveUrl().isBlank()) {
+            links.add(new Chunk("Live: ", new Font(ctx.bodyFont, 9, Font.NORMAL, SECONDARY_COLOR)));
+            Chunk live = new Chunk(project.getLiveUrl().trim(),
+                    new Font(ctx.bodyFont, 9, Font.NORMAL, ACCENT_COLOR));
+            live.setAnchor(project.getLiveUrl().trim());
+            live.setUnderline(1f, -2);
+            links.add(live);
+            hasLink = true;
+        }
+        if (project.getRepoUrl() != null && !project.getRepoUrl().isBlank()) {
+            if (hasLink) {
+                links.add(new Chunk(" · ", new Font(ctx.bodyFont, 9, Font.NORMAL, SECONDARY_COLOR)));
+            }
+            links.add(new Chunk("Repo: ", new Font(ctx.bodyFont, 9, Font.NORMAL, SECONDARY_COLOR)));
+            Chunk repo = new Chunk(project.getRepoUrl().trim(),
+                    new Font(ctx.bodyFont, 9, Font.NORMAL, ACCENT_COLOR));
+            repo.setAnchor(project.getRepoUrl().trim());
+            repo.setUnderline(1f, -2);
+            links.add(repo);
+            hasLink = true;
+        }
+        if (hasLink) {
+            cell.addElement(links);
         }
     }
 

@@ -126,6 +126,14 @@
               </router-link>
             </li>
 
+            <li v-if="!isGuest" class="nav-item">
+              <router-link
+                :to="{ name: 'job-tracker', params: { slug: currentUser.slug } }"
+                class="nav-link" title="Job Applications" @click="collapseNavbar">
+                <Briefcase class="fs-5" />
+              </router-link>
+            </li>
+
             <li class="nav-item dropdown">
               <a id="navbarUserDropdown" aria-expanded="false"
                  class="nav-link dropdown-toggle d-flex align-items-center"
@@ -223,6 +231,14 @@
                 </li>
                 <li v-if="!isGuest">
                   <router-link
+                    :to="{ name: 'my-additional-projects', params: { slug: currentUser.slug } }"
+                    class="dropdown-item"
+                    @click="handleUserMenuClick(currentUser.slug)">
+                    <ListPlus class="me-2" />Additional Projects
+                  </router-link>
+                </li>
+                <li v-if="!isGuest">
+                  <router-link
                     :to="{ name: 'analytics', params: { slug: currentUser.slug } }"
                     class="dropdown-item"
                     @click="handleUserMenuClick(currentUser.slug)">
@@ -272,7 +288,7 @@
 <script setup lang="ts">
 import {computed, ref, watch} from 'vue';
 import {useRoute, useRouter} from 'vue-router';
-import {MessageCircle, UserCircle, LayoutDashboard, IdCard, Ticket, Home, SlidersHorizontal, FileText, Download, Briefcase, BarChart3, LayoutTemplate, LogOut} from 'lucide-vue-next';
+import {MessageCircle, UserCircle, LayoutDashboard, IdCard, Ticket, Home, SlidersHorizontal, FileText, Download, Briefcase, ListPlus, BarChart3, LayoutTemplate, LogOut} from 'lucide-vue-next';
 import {authService} from '@/services/authService.js';
 import {useTheme} from '@/services/themeService.js';
 import {settingsService} from '@/services/settingsService.js';

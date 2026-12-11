@@ -31,6 +31,8 @@ public record PresentationConfigData(
     public record ItemVisibilityData(
             String itemType,
             String itemUuid,
+            String label,
+            String description,
             ItemVisibility website,
             ItemVisibility brief,
             ItemVisibility full) {

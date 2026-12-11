@@ -24,6 +24,29 @@ const projects = computed(() => {
   );
 });
 
+// K2: Additional Projects — compact extras carried additively on the same
+// public aggregate (`additionalProjects`, visible-only from the backend).
+// Defensive: the field is optional (older payloads lack it entirely), entries
+// may be partially populated, and any explicitly-hidden entry is dropped.
+interface AdditionalProject {
+  uuid?: string;
+  name: string;
+  summary?: string;
+  techStack?: string;
+  liveUrl?: string;
+  repoUrl?: string;
+  displayOrder?: number;
+  visible?: boolean;
+}
+
+const additionalProjects = computed<AdditionalProject[]>(() => {
+  const list = (((portfolio.value as any)?.additionalProjects as AdditionalProject[] | undefined) || [])
+    .filter((p) => !!p && p.visible !== false);
+  return [...list].sort(
+    (a, b) => (a.displayOrder ?? 999) - (b.displayOrder ?? 999)
+  );
+});
+
 // SEO v3.1.2: full metadata from the same payload (TDZ — must stay below the
 // declarations above; see usePortfolioSeo).
 usePortfolioSeo({
@@ -253,6 +276,28 @@ onMounted(async () => {
           </div>
         </div>
       </div>
+
+      <!-- K2: compact Additional Projects list (only when the payload carries any) -->
+      <section v-if="additionalProjects.length > 0" class="additional-projects mt-5 mx-auto" style="max-width: 900px;">
+        <h2 class="h4 glass-title mb-3 text-center">More projects</h2>
+        <ul class="list-group glass-card">
+          <li v-for="project in additionalProjects" :key="project.uuid ?? project.name"
+              class="list-group-item additional-project-item">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+              <div class="me-auto">
+                <h3 class="h6 mb-1">
+                  <a v-if="project.liveUrl" :href="project.liveUrl" target="_blank" rel="noopener noreferrer">{{ project.name }}</a>
+                  <template v-else>{{ project.name }}</template>
+                </h3>
+                <p v-if="project.summary" class="small glass-description mb-1">{{ project.summary }}</p>
+                <small v-if="project.techStack" class="text-muted">{{ project.techStack }}</small>
+              </div>
+              <a v-if="project.repoUrl" :href="project.repoUrl" target="_blank" rel="noopener noreferrer"
+                 class="small flex-shrink-0">Repo</a>
+            </div>
+          </li>
+        </ul>
+      </section>
     </div>
   </div>
 </template>
@@ -402,5 +447,16 @@ export default {
   font-size: 4rem;
   color: var(--bs-primary);
   opacity: 0.6;
+}
+
+/* --- K2: Additional Projects compact list --- */
+.additional-project-item {
+  background-color: transparent;
+  border-bottom: 1px solid var(--glass-border);
+  color: var(--glass-text);
+}
+
+.additional-project-item:last-child {
+  border-bottom: none;
 }
 </style>

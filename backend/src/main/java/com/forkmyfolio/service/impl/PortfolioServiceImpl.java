@@ -72,6 +72,7 @@ public class PortfolioServiceImpl implements PortfolioService {
                 Hibernate.initialize(user.getPortfolioProfile());
                 Hibernate.initialize(user.getQualifications());
                 Hibernate.initialize(user.getTestimonials());
+                Hibernate.initialize(user.getAdditionalProjects()); // K2 (§26b)
 
                 user.getProjects().forEach(project -> {
                         Hibernate.initialize(project.getSkills());

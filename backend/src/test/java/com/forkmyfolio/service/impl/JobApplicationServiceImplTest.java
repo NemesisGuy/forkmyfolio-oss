@@ -14,6 +14,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Optional;
 import java.util.UUID;
@@ -95,6 +97,95 @@ class JobApplicationServiceImplTest {
         assertNotNull(saved.getStatusUpdatedAt());
         assertFalse(saved.getNotes().isEmpty());
         assertEquals("Initial Note", saved.getNotes().get(0).getContent());
+    }
+
+    // --- K5 (§26e): create/update status + appliedAt ---
+
+    @Test
+    void createApplication_appliedWithExplicitAppliedAt_persistsBoth() {
+        JobApplication newApp = new JobApplication();
+        newApp.setJobTitle("Applied Role");
+        newApp.setStatus(ApplicationStatus.APPLIED);
+        LocalDateTime appliedAt = LocalDateTime.of(2026, 11, 1, 9, 30);
+        newApp.setAppliedAt(appliedAt);
+        when(jobApplicationRepository.save(any(JobApplication.class))).thenAnswer(i -> i.getArguments()[0]);
+
+        JobApplication saved = jobApplicationService.createApplication(newApp, null, currentUser);
+
+        assertEquals(ApplicationStatus.APPLIED, saved.getStatus());
+        assertEquals(appliedAt, saved.getAppliedAt());
+    }
+
+    @Test
+    void createApplication_withoutStatus_defaultsToDraft() {
+        JobApplication newApp = new JobApplication();
+        newApp.setJobTitle("Draft Role");
+        when(jobApplicationRepository.save(any(JobApplication.class))).thenAnswer(i -> i.getArguments()[0]);
+
+        JobApplication saved = jobApplicationService.createApplication(newApp, null, currentUser);
+
+        assertEquals(ApplicationStatus.DRAFT, saved.getStatus());
+        assertNull(saved.getAppliedAt());
+    }
+
+    @Test
+    void createApplication_appliedWithoutAppliedAt_getsNonNullAppliedAt() {
+        JobApplication newApp = new JobApplication();
+        newApp.setJobTitle("Applied No Date");
+        newApp.setStatus(ApplicationStatus.APPLIED);
+        newApp.setDiscoveredAt(LocalDate.of(2026, 10, 15));
+        when(jobApplicationRepository.save(any(JobApplication.class))).thenAnswer(i -> i.getArguments()[0]);
+
+        JobApplication saved = jobApplicationService.createApplication(newApp, null, currentUser);
+
+        assertEquals(LocalDate.of(2026, 10, 15).atStartOfDay(), saved.getAppliedAt());
+    }
+
+    @Test
+    void createApplication_appliedWithoutDiscoveredAt_stampsNow() {
+        JobApplication newApp = new JobApplication();
+        newApp.setJobTitle("Applied Now");
+        newApp.setStatus(ApplicationStatus.APPLIED);
+        when(jobApplicationRepository.save(any(JobApplication.class))).thenAnswer(i -> i.getArguments()[0]);
+
+        LocalDateTime before = LocalDateTime.now();
+        JobApplication saved = jobApplicationService.createApplication(newApp, null, currentUser);
+
+        assertNotNull(saved.getAppliedAt());
+        assertFalse(saved.getAppliedAt().isBefore(before));
+    }
+
+    @Test
+    void updateApplication_statusChangeToApplied_stampsAppliedAtWhenAbsent() {
+        mockApplication.setStatus(ApplicationStatus.DRAFT);
+        mockApplication.setAppliedAt(null);
+        when(jobApplicationRepository.findByUuid(appUuid)).thenReturn(Optional.of(mockApplication));
+        when(jobApplicationRepository.save(any(JobApplication.class))).thenAnswer(i -> i.getArguments()[0]);
+
+        JobApplication updates = new JobApplication();
+        updates.setStatus(ApplicationStatus.APPLIED);
+
+        JobApplication result = jobApplicationService.updateApplication(appUuid, updates, null, currentUser);
+
+        assertEquals(ApplicationStatus.APPLIED, result.getStatus());
+        assertNotNull(result.getAppliedAt());
+        assertEquals(result.getStatusUpdatedAt(), result.getAppliedAt());
+    }
+
+    @Test
+    void updateApplication_explicitAppliedAt_appliesIt() {
+        mockApplication.setStatus(ApplicationStatus.DRAFT);
+        when(jobApplicationRepository.findByUuid(appUuid)).thenReturn(Optional.of(mockApplication));
+        when(jobApplicationRepository.save(any(JobApplication.class))).thenAnswer(i -> i.getArguments()[0]);
+
+        JobApplication updates = new JobApplication();
+        updates.setStatus(ApplicationStatus.APPLIED);
+        LocalDateTime explicit = LocalDateTime.of(2026, 9, 3, 14, 0);
+        updates.setAppliedAt(explicit);
+
+        JobApplication result = jobApplicationService.updateApplication(appUuid, updates, null, currentUser);
+
+        assertEquals(explicit, result.getAppliedAt());
     }
 
     @Test

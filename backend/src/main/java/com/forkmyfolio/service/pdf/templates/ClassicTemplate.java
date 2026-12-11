@@ -2,6 +2,7 @@ package com.forkmyfolio.service.pdf.templates;
 
 import com.forkmyfolio.util.ExperienceOrdering;
 
+import com.forkmyfolio.model.AdditionalProject;
 import com.forkmyfolio.model.Experience;
 import com.forkmyfolio.model.Project;
 import com.forkmyfolio.model.Qualification;
@@ -172,6 +173,41 @@ public class ClassicTemplate implements PortfolioPdfTemplate {
                 document.add(featuresTitle);
                 for (String feature : keyFeatures) {
                     Paragraph bullet = new Paragraph("– " + feature, new Font(bodyFont, 10, Font.NORMAL, BLACK));
+                    bullet.setIndentationLeft(25);
+                    bullet.setLeading(0, 1.4f);
+                    bullet.setSpacingAfter(2);
+                    document.add(bullet);
+                }
+            }
+        }
+
+        // K2 (§26b): compact additional-projects block after Projects,
+        // using this template's section/entry helpers. Never renders when empty.
+        if (data.additionalProjects() != null && !data.additionalProjects().isEmpty()) {
+            List<AdditionalProject> additional = data.additionalProjects().stream()
+                    .filter(ap -> ap != null && ap.getName() != null && !ap.getName().isBlank())
+                    .collect(Collectors.toList());
+            if (!additional.isEmpty()) {
+                Paragraph additionalHeading = new Paragraph("Additional Projects",
+                        new Font(bodyFont, 10, Font.BOLD, BLACK));
+                additionalHeading.setSpacingBefore(2);
+                additionalHeading.setIndentationLeft(15);
+                document.add(additionalHeading);
+                for (AdditionalProject ap : additional) {
+                    StringBuilder line = new StringBuilder("– ").append(ap.getName().trim());
+                    if (ap.getSummary() != null && !ap.getSummary().isBlank()) {
+                        line.append(" — ").append(ap.getSummary().trim());
+                    }
+                    if (ap.getTechStack() != null && !ap.getTechStack().isBlank()) {
+                        line.append(" (").append(ap.getTechStack().trim()).append(")");
+                    }
+                    if (ap.getLiveUrl() != null && !ap.getLiveUrl().isBlank()) {
+                        line.append(" · Live: ").append(ap.getLiveUrl().trim());
+                    }
+                    if (ap.getRepoUrl() != null && !ap.getRepoUrl().isBlank()) {
+                        line.append(" · Repo: ").append(ap.getRepoUrl().trim());
+                    }
+                    Paragraph bullet = new Paragraph(line.toString(), new Font(bodyFont, 10, Font.NORMAL, BLACK));
                     bullet.setIndentationLeft(25);
                     bullet.setLeading(0, 1.4f);
                     bullet.setSpacingAfter(2);

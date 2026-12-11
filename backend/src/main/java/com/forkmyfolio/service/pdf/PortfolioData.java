@@ -59,7 +59,8 @@ public record PortfolioData(
         ExportMode exportMode,
         String profileImageUrl,
         String coverLetterTemplate,
-        CoverLetterExportMode coverLetterMode
+        CoverLetterExportMode coverLetterMode,
+        List<AdditionalProject> additionalProjects
 ) {
 
     /**
@@ -71,6 +72,29 @@ public record PortfolioData(
     public boolean includeCoverLetter() {
         return coverLetterMode == CoverLetterExportMode.IN_PDF
                 && coverLetterTemplate != null && !coverLetterTemplate.isBlank();
+    }
+
+    /**
+     * Legacy thirteen-field constructor (pre-K2 shape, the former canonical
+     * signature). Derives {@code additionalProjects} as empty so existing
+     * callers/tests render exactly as before.
+     */
+    public PortfolioData(PortfolioProfile profile,
+            List<Experience> experiences,
+            List<Qualification> qualifications,
+            List<Project> projects,
+            List<Skill> skills,
+            List<Testimonial> testimonials,
+            String contactEmail,
+            boolean includeSummary,
+            boolean includeContact,
+            ExportMode exportMode,
+            String profileImageUrl,
+            String coverLetterTemplate,
+            CoverLetterExportMode coverLetterMode) {
+        this(profile, experiences, qualifications, projects, skills, testimonials,
+                contactEmail, includeSummary, includeContact, exportMode, profileImageUrl,
+                coverLetterTemplate, coverLetterMode, List.of());
     }
 
     /**

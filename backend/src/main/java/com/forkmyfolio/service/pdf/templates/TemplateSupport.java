@@ -2,6 +2,7 @@ package com.forkmyfolio.service.pdf.templates;
 
 import com.forkmyfolio.util.ExperienceOrdering;
 
+import com.forkmyfolio.model.AdditionalProject;
 import com.forkmyfolio.model.Experience;
 import com.forkmyfolio.model.KeyFeature;
 import com.forkmyfolio.model.PortfolioProfile;
@@ -425,12 +426,14 @@ public final class TemplateSupport {
      */
     public static void renderProjectsSection(Document doc, Theme theme, PortfolioData data)
             throws DocumentException {
-        if (data.projects() == null || data.projects().isEmpty()) {
+        boolean hasProjects = data.projects() != null && !data.projects().isEmpty();
+        boolean hasAdditional = data.additionalProjects() != null && !data.additionalProjects().isEmpty();
+        if (!hasProjects && !hasAdditional) {
             return;
         }
         boolean brief = data.exportMode() == ExportMode.BRIEF;
         renderSectionHeader(doc, theme, "Projects");
-        for (Project proj : data.projects()) {
+        for (Project proj : hasProjects ? data.projects() : List.<Project>of()) {
             String projectUrl = primaryUrl(proj);
             boolean linked = projectUrl != null;
             Chunk titleChunk = new Chunk(nullToBlank(proj.getTitle()),
@@ -482,6 +485,68 @@ public final class TemplateSupport {
                 gap.setSpacingAfter(8); // gap before next entry
                 doc.add(gap);
             }
+        }
+        // K2 (§26b): compact additional-projects list inside Projects.
+        renderAdditionalProjects(doc, theme, data);
+    }
+
+    /**
+     * K2 (§26b): compact additional-projects list appended inside the
+     * Projects section of the shared templates. One bullet per entry —
+     * name, summary, tech stack and visible Live/Repo URLs — omitting any
+     * missing part. Renders nothing when the list is empty/absent, so
+     * default exports stay byte-identical.
+     */
+    public static void renderAdditionalProjects(Document doc, Theme theme, PortfolioData data)
+            throws DocumentException {
+        if (data.additionalProjects() == null || data.additionalProjects().isEmpty()) {
+            return;
+        }
+        List<AdditionalProject> renderable = data.additionalProjects().stream()
+                .filter(project -> project != null && project.getName() != null
+                        && !project.getName().isBlank())
+                .collect(Collectors.toList());
+        if (renderable.isEmpty()) {
+            return;
+        }
+        Paragraph heading = new Paragraph("Additional Projects",
+                boldFont(theme.bodyFont(), 10, theme.accentColor()));
+        heading.setSpacingBefore(6);
+        heading.setSpacingAfter(3);
+        doc.add(heading);
+        for (AdditionalProject project : renderable) {
+            Paragraph bullet = new Paragraph();
+            bullet.setIndentationLeft(12);
+            bullet.setLeading(0, theme.bodyLeading());
+            bullet.setSpacingAfter(3);
+            bullet.add(new Chunk("–  ", font(theme.bodyFont(), 10, theme.textColor())));
+            bullet.add(new Chunk(project.getName().trim(),
+                    boldFont(theme.bodyFont(), 10, theme.textColor())));
+            if (project.getSummary() != null && !project.getSummary().isBlank()) {
+                bullet.add(new Chunk(" — " + project.getSummary().trim(),
+                        font(theme.bodyFont(), 10, theme.textColor())));
+            }
+            if (project.getTechStack() != null && !project.getTechStack().isBlank()) {
+                bullet.add(new Chunk(" (" + project.getTechStack().trim() + ")",
+                        font(theme.itemSubtitleFont(), 9, theme.subtleColor())));
+            }
+            if (project.getLiveUrl() != null && !project.getLiveUrl().isBlank()) {
+                bullet.add(new Chunk(" · Live: ", font(theme.bodyFont(), 10, theme.subtleColor())));
+                Chunk live = new Chunk(project.getLiveUrl().trim(),
+                        font(theme.bodyFont(), 10, theme.accentColor()));
+                live.setAnchor(project.getLiveUrl().trim());
+                live.setUnderline(1f, -2);
+                bullet.add(live);
+            }
+            if (project.getRepoUrl() != null && !project.getRepoUrl().isBlank()) {
+                bullet.add(new Chunk(" · Repo: ", font(theme.bodyFont(), 10, theme.subtleColor())));
+                Chunk repo = new Chunk(project.getRepoUrl().trim(),
+                        font(theme.bodyFont(), 10, theme.accentColor()));
+                repo.setAnchor(project.getRepoUrl().trim());
+                repo.setUnderline(1f, -2);
+                bullet.add(repo);
+            }
+            doc.add(bullet);
         }
     }
 

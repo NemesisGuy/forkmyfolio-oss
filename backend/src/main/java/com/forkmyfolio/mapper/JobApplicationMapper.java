@@ -128,6 +128,12 @@ public class JobApplicationMapper {
         application.setSalaryRange(request.getSalaryRange());
         application.setSalaryCurrency(request.getSalaryCurrency());
         application.setSalaryPeriod(request.getSalaryPeriod());
+        if (request.getStatus() != null) {
+            application.setStatus(request.getStatus());
+        }
+        if (request.getAppliedAt() != null) {
+            application.setAppliedAt(request.getAppliedAt());
+        }
         application.setOwner(owner);
 
         // Notes are handled separately in the service if an initial note is provided

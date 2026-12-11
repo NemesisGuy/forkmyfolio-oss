@@ -182,9 +182,9 @@ class PresentationConfigServiceImplTest {
         Map<String, PresentationConfigData.FormatConfigData> formats = new java.util.HashMap<>();
         formats.put("FULL", draftFormat);
         PresentationConfigData draft = new PresentationConfigData(formats, List.of(
-                new PresentationConfigData.ItemVisibilityData("EXPERIENCE", ownedUuid.toString(),
+                new PresentationConfigData.ItemVisibilityData("EXPERIENCE", ownedUuid.toString(), "Dev", "Acme",
                         ItemVisibility.INCLUDE, ItemVisibility.EXCLUDE, ItemVisibility.INCLUDE),
-                new PresentationConfigData.ItemVisibilityData("EXPERIENCE", foreignUuid.toString(),
+                new PresentationConfigData.ItemVisibilityData("EXPERIENCE", foreignUuid.toString(), "Foreign", null,
                         ItemVisibility.EXCLUDE, ItemVisibility.EXCLUDE, ItemVisibility.EXCLUDE)));
 
         PresentationContext resolved = service.resolveDraft(owner, PresentationFormat.FULL, draft);

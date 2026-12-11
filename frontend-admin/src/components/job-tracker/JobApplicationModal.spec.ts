@@ -7,12 +7,13 @@ import type { JobApplication } from '@/types';
  * Phase 8.4 — JobApplicationModal regression tests.
  *
  * Pins the backend payload contract:
- * - Create sends the TRK-400 keys (jobTitle/jobLocation) and NO status field
- *   (the backend defaults new applications to DRAFT).
- * - Edit sends status + an explicit `visible` boolean, and omits blank
- *   optional fields (undefined, not "") so the backend's "null = no change"
- *   contract is respected.
- * - All 15 statuses (13 lifecycle + 2 legacy) are offered in the edit select.
+ * - Create sends the TRK-400 keys (jobTitle/jobLocation) plus status/appliedAt
+ *   (the create contract now accepts them; status defaults to DRAFT).
+ * - Edit sends status + appliedAt + an explicit `visible` boolean, and omits
+ *   blank optional fields (undefined, not "") so the backend's
+ *   "null = no change" contract is respected.
+ * - All 15 statuses (13 lifecycle + 2 legacy) are offered in the status select,
+ *   which (with the applied-date field) is rendered in BOTH modes.
  */
 
 const baseApp = (overrides: Partial<JobApplication> = {}): JobApplication => ({
@@ -38,7 +39,7 @@ describe('JobApplicationModal.vue (Phase 8.4)', () => {
     vi.clearAllMocks();
   });
 
-  it('create mode: emits the TRK-400 contract keys with no status field and omits blanks', async () => {
+  it('create mode: emits the TRK-400 contract keys plus status/appliedAt and omits blanks', async () => {
     const wrapper = await mountModal(null);
 
     await wrapper.find('#title').setValue('Senior Dev');
@@ -55,8 +56,10 @@ describe('JobApplicationModal.vue (Phase 8.4)', () => {
     expect(payload.jobTitle).toBe('Senior Dev');
     expect(payload.companyName).toBe('NemesisNet');
     expect(payload.jobLocation).toBe('Johannesburg');
-    // Create contract has NO status field — the backend defaults to DRAFT
-    expect(payload).not.toHaveProperty('status');
+    // Create contract now accepts status (form default DRAFT); appliedAt
+    // blank is omitted like every other optional field.
+    expect(payload.status).toBe('DRAFT');
+    expect(payload.appliedAt).toBeUndefined();
     expect(payload).not.toHaveProperty('visible');
     // Blank optional fields are omitted (undefined — dropped by JSON
     // serialization), never sent as empty strings
@@ -88,6 +91,23 @@ describe('JobApplicationModal.vue (Phase 8.4)', () => {
     expect(payload.initialNote).toBe('Found via referral');
   });
 
+  it('create mode: shows status + applied-date fields and payload includes them', async () => {
+    const wrapper = await mountModal(null);
+
+    expect(wrapper.find('#status').exists()).toBe(true);
+    expect(wrapper.find('#applied-at').exists()).toBe(true);
+
+    await wrapper.find('#title').setValue('Dev');
+    await wrapper.find('#company').setValue('Acme');
+    await wrapper.find('#status').setValue('APPLIED');
+    await wrapper.find('#applied-at').setValue('2026-03-01T10:30');
+    await wrapper.find('button.btn-primary').trigger('click');
+
+    const payload = wrapper.emitted('save')![0][0] as Record<string, unknown>;
+    expect(payload.status).toBe('APPLIED');
+    expect(payload.appliedAt).toBe('2026-03-01T10:30');
+  });
+
   it('edit mode: emits status, explicit visible, and omits blank fields', async () => {
     const wrapper = await mountModal(baseApp({
       status: 'APPLIED',
@@ -107,6 +127,7 @@ describe('JobApplicationModal.vue (Phase 8.4)', () => {
     expect(payload.status).toBe('OFFER');
     expect(payload.visible).toBe(true);
     expect(payload.jobLocation).toBe('Remote');
+    expect(payload.appliedAt).toBe('2026-02-01T09:00');
     expect(payload.jobType).toBeUndefined();
     expect(payload.initialNote).toBeUndefined();
   });
@@ -128,10 +149,13 @@ describe('JobApplicationModal.vue (Phase 8.4)', () => {
     expect(options).toHaveLength(15);
   });
 
-  it('create mode: does not render the status or visibility controls', async () => {
+  it('create mode: renders status + applied date but not the visibility control', async () => {
     const wrapper = await mountModal(null);
 
-    expect(wrapper.find('#status').exists()).toBe(false);
+    expect(wrapper.find('#status').exists()).toBe(true);
+    expect(wrapper.find('#applied-at').exists()).toBe(true);
+    expect((wrapper.find('#applied-at').element as HTMLInputElement).type).toBe('datetime-local');
+    // Visibility stays edit-only.
     expect(wrapper.find('#visible-switch').exists()).toBe(false);
   });
 
@@ -151,6 +175,7 @@ describe('JobApplicationModal.vue (Phase 8.4)', () => {
       jobLocation: 'Cape Town',
       salaryRange: 'R45k',
       status: 'INTERVIEW_SCHEDULED',
+      appliedAt: '2026-02-01T09:00:00',
     }));
 
     expect((wrapper.find('#title').element as HTMLInputElement).value).toBe('Existing Role');
@@ -158,5 +183,7 @@ describe('JobApplicationModal.vue (Phase 8.4)', () => {
     expect((wrapper.find('#location').element as HTMLInputElement).value).toBe('Cape Town');
     expect((wrapper.find('#salary-range').element as HTMLInputElement).value).toBe('R45k');
     expect((wrapper.find('#status').element as HTMLSelectElement).value).toBe('INTERVIEW_SCHEDULED');
+    // appliedAt is a datetime-local field: populated via slice(0, 16).
+    expect((wrapper.find('#applied-at').element as HTMLInputElement).value).toBe('2026-02-01T09:00');
   });
 });

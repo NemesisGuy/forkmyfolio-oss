@@ -33,4 +33,9 @@ public class PortfolioBackup {
      * carry no block (null) and restore without touching current config (D8).
      */
     private PresentationBackup presentation;
+    /**
+     * K2 (§26b): additional projects. Null in legacy backups — restore then
+     * leaves the user's current rows untouched (additive, cf. presentation).
+     */
+    private List<AdditionalProject> additionalProjects;
 }

@@ -45,6 +45,21 @@
             </div>
           </div>
 
+          <!-- Additional Projects -->
+          <div class="col-md-6 col-lg-4 animate-fade-in-up" style="animation-delay: 0.32s;">
+            <div class="card h-100 glass-card interactive-card-lift interactive-card-shadow-primary">
+              <div class="card-body d-flex flex-column">
+                <h5 class="card-title"><ListPlus class="me-2" />Additional Projects</h5>
+                <p class="card-text small text-muted">Add compact extra projects shown beneath
+                  your main projects on your public portfolio.</p>
+                <router-link :to="{ name: 'my-additional-projects', params: { slug: user.slug } }"
+                             class="btn btn-outline-primary mt-auto align-self-start">
+                  Manage Additional Projects
+                </router-link>
+              </div>
+            </div>
+          </div>
+
           <!-- Job Applications -->
           <div class="col-md-6 col-lg-4 animate-fade-in-up" style="animation-delay: 0.35s;">
             <div class="card h-100 glass-card interactive-card-lift interactive-card-shadow-primary">
@@ -252,7 +267,7 @@ import {computed} from 'vue';
 import {authService} from '@/services/authService';
 import type { User } from '@/types';
 import JobTrackerDueWidget from '@/components/job-tracker/JobTrackerDueWidget.vue';
-import { IdCard, KanbanSquare, Briefcase, Tags, BadgeCheck, MessageSquareQuote, Mail, CloudDownload, Database, SlidersHorizontal, FileText, Ticket, LayoutTemplate } from 'lucide-vue-next';
+import { IdCard, KanbanSquare, Briefcase, ListPlus, Tags, BadgeCheck, MessageSquareQuote, Mail, CloudDownload, Database, SlidersHorizontal, FileText, Ticket, LayoutTemplate } from 'lucide-vue-next';
 
 const user = computed(() => authService.user.value as User | null);
 </script>

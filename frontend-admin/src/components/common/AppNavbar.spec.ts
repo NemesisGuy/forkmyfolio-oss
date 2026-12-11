@@ -64,6 +64,7 @@ vi.mock('@/services/messageNotificationService.js', () => ({
 const ROUTE_NAMES = [
   'home', 'dashboard', 'profile', 'my-guest-passes', 'portfolio-home',
   'display-settings', 'pdf-settings', 'export-settings', 'my-presentation', 'job-tracker',
+  'my-additional-projects',
   'analytics', 'user-messages', 'contact', 'projects-public', 'skills-public',
   'experience-public', 'testimonials-public', 'qualifications-public',
 ];
@@ -102,10 +103,11 @@ const OWNER_ONLY_ITEMS = [
   'Export Settings',
   'Presentation',
   'Job Applications',
+  'Additional Projects',
   'Analytics',
 ];
 
-const mountNavbar = async (user: typeof OWNER) => {
+const mountNavbar = async (user: typeof OWNER | null) => {
   authState.user.value = user;
   const wrapper = mount(AppNavbar, {
     global: {
@@ -180,6 +182,42 @@ describe('AppNavbar.vue guest menu gating (v1.2.11 guest-pass fix)', () => {
     const toggle = wrapper.find('#navbarUserDropdown').text();
     expect(toggle).toContain('Mike');
     expect(toggle).not.toContain('Guest');
+
+    wrapper.unmount();
+  });
+
+  // --- K4: direct Job Applications nav (top-level icon, next to Messages) ---
+
+  it('shows a direct top-level Job Applications link to the owner at all breakpoints', async () => {
+    const wrapper = await mountNavbar(OWNER);
+
+    const direct = wrapper.find('a[title="Job Applications"]');
+    expect(direct.exists()).toBe(true);
+    // Not hidden behind a breakpoint class (no d-none), and points at the
+    // job-tracker route rather than merely labelling the dropdown item.
+    expect(direct.classes()).not.toContain('d-none');
+    expect(direct.attributes('href')).toContain('job-tracker');
+    // The existing dropdown item is kept alongside the direct link.
+    expect(dropdownItems(wrapper)).toContain('Job Applications');
+
+    wrapper.unmount();
+  });
+
+  it('hides the direct Job Applications link from a guest session', async () => {
+    const wrapper = await mountNavbar(GUEST);
+
+    expect(wrapper.find('a[title="Job Applications"]').exists()).toBe(false);
+
+    wrapper.unmount();
+  });
+
+  it('hides the direct Job Applications link from an anonymous session', async () => {
+    authState.isAuthenticated.value = false;
+    const wrapper = await mountNavbar(null);
+
+    expect(wrapper.find('a[title="Job Applications"]').exists()).toBe(false);
+    // Anonymous visitors still get the login/register entry points.
+    expect(wrapper.text()).toContain('Login');
 
     wrapper.unmount();
   });

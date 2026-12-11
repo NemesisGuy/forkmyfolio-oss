@@ -47,6 +47,8 @@ class RestoreServiceImplTest {
         private SkillRepository skillRepository;
         @Mock
         private com.forkmyfolio.repository.UserSettingRepository userSettingRepository;
+        @Mock
+        private com.forkmyfolio.repository.AdditionalProjectRepository additionalProjectRepository;
 
         @Spy
         @InjectMocks
@@ -65,6 +67,7 @@ class RestoreServiceImplTest {
                 testUser.setExperiences(new HashSet<>());
                 testUser.setQualifications(new HashSet<>());
                 testUser.setTestimonials(new HashSet<>());
+                testUser.setAdditionalProjects(new HashSet<>());
 
                 backupDomain = new PortfolioBackup();
                 backupDomain.setProfile(new PortfolioProfile());
@@ -453,5 +456,53 @@ class RestoreServiceImplTest {
                 assertThat(existing.getUuid())
                                 .as("the existing row's identity must never change")
                                 .isEqualTo(originalUuid);
+        }
+
+        // --- K2 (§26b): additional projects replace only when present in backup ---
+
+        @Test
+        void restore_withAdditionalProjects_replacesExistingRows() {
+                when(skillRepository.findAll()).thenReturn(Collections.emptyList());
+                when(skillRepository.save(any(Skill.class)))
+                                .thenAnswer(invocation -> invocation.getArgument(0));
+
+                AdditionalProject stale = new AdditionalProject();
+                stale.setName("Stale");
+                testUser.getAdditionalProjects().add(stale);
+
+                AdditionalProject incoming = new AdditionalProject();
+                incoming.setName("Restored Additional");
+                backupDomain.setAdditionalProjects(List.of(incoming));
+
+                restoreService.restoreUserFromBackup(testUser, backupDomain);
+
+                verify(additionalProjectRepository).deleteAll(argThat((Iterable<AdditionalProject> all) -> {
+                        int count = 0;
+                        for (AdditionalProject ap : all) count++;
+                        return count == 1;
+                }));
+                org.mockito.ArgumentCaptor<List<AdditionalProject>> captor =
+                                org.mockito.ArgumentCaptor.forClass(List.class);
+                verify(additionalProjectRepository).saveAll(captor.capture());
+                assertThat(captor.getValue()).containsExactly(incoming);
+                assertThat(incoming.getUser()).isSameAs(testUser);
+        }
+
+        @Test
+        void restore_legacyBackupWithoutAdditionalProjects_leavesRowsUntouched() {
+                when(skillRepository.findAll()).thenReturn(Collections.emptyList());
+                when(skillRepository.save(any(Skill.class)))
+                                .thenAnswer(invocation -> invocation.getArgument(0));
+
+                AdditionalProject keep = new AdditionalProject();
+                keep.setName("Keep Me");
+                testUser.getAdditionalProjects().add(keep);
+                // backupDomain.additionalProjects stays null (legacy format)
+
+                restoreService.restoreUserFromBackup(testUser, backupDomain);
+
+                verify(additionalProjectRepository, never()).deleteAll(any(Iterable.class));
+                verify(additionalProjectRepository, never()).saveAll(any(Iterable.class));
+                assertThat(testUser.getAdditionalProjects()).containsExactly(keep);
         }
 }

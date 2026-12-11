@@ -1,6 +1,7 @@
 package com.forkmyfolio.mapper;
 
 import com.forkmyfolio.dto.response.PortfolioDto;
+import com.forkmyfolio.model.AdditionalProject;
 import com.forkmyfolio.model.Experience;
 import com.forkmyfolio.model.User;
 import com.forkmyfolio.model.UserSkill;
@@ -31,6 +32,7 @@ public class PortfolioMapper {
     private final ExperienceMapper experienceMapper;
     private final QualificationMapper qualificationMapper;
     private final TestimonialMapper testimonialMapper;
+    private final AdditionalProjectMapper additionalProjectMapper;
 
     /**
      * Aggregates various portfolio sections into a single PortfolioDto.
@@ -86,6 +88,21 @@ public class PortfolioMapper {
                 .filter(com.forkmyfolio.model.Testimonial::isVisible)
                 .map(testimonialMapper::toDto)
                 .collect(Collectors.toList()));
+
+        // Additional projects (K2): visible-only, display order (the source
+        // collection is an unordered set, so sort explicitly).
+        if (user.getAdditionalProjects() == null) {
+            dto.setAdditionalProjects(List.of());
+        } else {
+            dto.setAdditionalProjects(user.getAdditionalProjects().stream()
+                    .filter(AdditionalProject::isVisible)
+                    .sorted(java.util.Comparator
+                            .comparing((AdditionalProject ap) -> ap.getDisplayOrder() == null ? 0 : ap.getDisplayOrder())
+                            .thenComparing(ap -> ap.getName() == null ? "" : ap.getName(),
+                                    String.CASE_INSENSITIVE_ORDER))
+                    .map(additionalProjectMapper::toDto)
+                    .collect(Collectors.toList()));
+        }
 
         return dto;
     }

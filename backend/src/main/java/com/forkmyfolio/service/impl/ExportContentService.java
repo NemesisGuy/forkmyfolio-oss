@@ -1,5 +1,6 @@
 package com.forkmyfolio.service.impl;
 
+import com.forkmyfolio.model.AdditionalProject;
 import com.forkmyfolio.model.Experience;
 import com.forkmyfolio.model.PortfolioProfile;
 import com.forkmyfolio.model.Project;
@@ -12,6 +13,7 @@ import com.forkmyfolio.util.ExperienceOrdering;
 import com.forkmyfolio.model.enums.CoverLetterExportMode;
 import com.forkmyfolio.model.enums.ExportMode;
 import com.forkmyfolio.model.enums.ExportVisibility;
+import com.forkmyfolio.repository.AdditionalProjectRepository;
 import com.forkmyfolio.repository.ExperienceRepository;
 import com.forkmyfolio.repository.PortfolioProfileRepository;
 import com.forkmyfolio.repository.ProjectRepository;
@@ -87,6 +89,7 @@ import java.util.stream.Stream;
 public class ExportContentService {
 
     private final PortfolioProfileRepository portfolioProfileRepository;
+    private final AdditionalProjectRepository additionalProjectRepository;
     private final ExperienceRepository experienceRepository;
     private final ProjectRepository projectRepository;
     private final QualificationRepository qualificationRepository;
@@ -133,6 +136,15 @@ public class ExportContentService {
                 projectRepository.findByUserOrderByDisplayOrderAsc(owner),
                 prefs.projects(),
                 publicView, "project", Project::isVisible);
+
+        // K2 (§26b): additional projects are visible-only in every export
+        // context (hidden entries never leak, even to the owner), ordered,
+        // and gated on the projects section for OWNER exports. PUBLIC
+        // exports use default prefs (projects enabled), so visible entries
+        // are always included there.
+        List<AdditionalProject> additionalProjects = prefs.projects()
+                ? additionalProjectRepository.findByUserAndVisibleTrueOrderByDisplayOrderAsc(owner)
+                : List.of();
 
         List<Qualification> qualifications = selectSection(
                 qualificationRepository.findByUserOrderByCompletionYearDescStartYearDesc(owner),
@@ -213,7 +225,8 @@ public class ExportContentService {
                 // public switch, otherwise OFF — visitors never receive the
                 // letter by default (PRV-1).
                 profile.getCoverLetterTemplate(),
-                coverLetterMode);
+                coverLetterMode,
+                additionalProjects);
     }
 
     /**
@@ -255,6 +268,11 @@ public class ExportContentService {
                 projectRepository.findByUserOrderByDisplayOrderAsc(owner),
                 prefs.projects(), "projects", "PROJECT",
                 Project::getUuid, Project::isVisible, context);
+        // K2: visible-only additional projects, gated on the projects
+        // section resolved from the presentation context (OWNER-only path).
+        List<AdditionalProject> additionalProjects = prefs.projects()
+                ? additionalProjectRepository.findByUserAndVisibleTrueOrderByDisplayOrderAsc(owner)
+                : List.of();
         List<Qualification> qualifications = selectWithPresentation(
                 qualificationRepository.findByUserOrderByCompletionYearDescStartYearDesc(owner),
                 prefs.qualifications(), "qualifications", "QUALIFICATION",
@@ -297,7 +315,8 @@ public class ExportContentService {
         return new PortfolioData(
                 profile, experiences, qualifications, projects, skills, testimonials,
                 contactEmail, prefs.summary(), prefs.contact(), prefs.mode(),
-                owner.getProfileImageUrl(), profile.getCoverLetterTemplate(), prefs.coverLetterMode());
+                owner.getProfileImageUrl(), profile.getCoverLetterTemplate(), prefs.coverLetterMode(),
+                additionalProjects);
     }
 
     /** Applies section toggle AND tri-state item resolution (D1/D2/D3). */

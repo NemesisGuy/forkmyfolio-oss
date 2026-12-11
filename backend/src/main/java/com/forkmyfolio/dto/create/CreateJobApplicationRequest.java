@@ -1,5 +1,6 @@
 package com.forkmyfolio.dto.create;
 
+import com.forkmyfolio.model.enums.ApplicationStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -93,4 +94,10 @@ public class CreateJobApplicationRequest {
 
     @Schema(description = "Initial note to add to the application.", example = "Referral from John Doe.")
     private String initialNote;
+
+    @Schema(description = "Initial application status. Defaults to DRAFT when omitted.")
+    private ApplicationStatus status;
+
+    @Schema(description = "When the application was submitted. Defaults server-side when an applied-or-later status is chosen without one.")
+    private LocalDateTime appliedAt;
 }

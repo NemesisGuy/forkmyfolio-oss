@@ -2,6 +2,33 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8] - 2026-12-11
+
+### ✨ Features
+
+- **Additional Projects (lightweight overflow list).** Owners can now maintain
+  a compact list of extra projects (name, one-line summary, tech stack, live
+  and repo links) via the new `/api/v1/me/additional-projects` CRUD endpoints
+  (Flyway V16). Visible entries render as compact bullets in Brief/Full PDF
+  and Markdown exports (gated on the projects section) and are exposed
+  read-only in the public portfolio payload. Backup/restore round-trips the
+  list additively; legacy backups without the block leave existing rows
+  untouched.
+
+### 🐛 Fixes
+
+- **Presentation item matrix is identifiable and complete.** `GET
+  /api/v1/me/presentation` now returns the union of ALL owned items
+  (experience, project, skill, qualification, testimonial) with persisted
+  tri-state flags overlaid (missing rows default to INHERIT, orphan rows are
+  excluded), and each item carries a human-readable `label` and
+  `description` derived from its owning entity.
+- **Job applications can be created in any status.** `POST
+  /api/v1/me/job-applications` accepts optional `status` and `appliedAt`;
+  when an applied-or-later status is chosen without a date, `appliedAt` is
+  defaulted (discovered date, else now). Status changes to applied-or-later
+  on update stamp `appliedAt` likewise when it is still unset.
+
 ## [1.4.7.4] - 2026-12-03
 
 ### 🎨 Startup banner

@@ -43,6 +43,7 @@ public class RestoreServiceImpl implements RestoreService {
     private final QualificationRepository qualificationRepository;
     private final TestimonialRepository testimonialRepository;
     private final PortfolioProfileRepository portfolioProfileRepository;
+    private final AdditionalProjectRepository additionalProjectRepository;
     private final SkillRepository skillRepository;
     private final com.forkmyfolio.repository.ContactMessageRepository contactMessageRepository;
     private final com.forkmyfolio.service.PresentationConfigService presentationConfigService;
@@ -220,6 +221,7 @@ public class RestoreServiceImpl implements RestoreService {
             entityManager.createNativeQuery("DELETE FROM experiences").executeUpdate();
             entityManager.createNativeQuery("DELETE FROM qualifications").executeUpdate();
             entityManager.createNativeQuery("DELETE FROM testimonials").executeUpdate();
+            entityManager.createNativeQuery("DELETE FROM additional_projects").executeUpdate();
             entityManager.createNativeQuery("DELETE FROM portfolio_profiles").executeUpdate();
             entityManager.createNativeQuery("DELETE FROM announcements").executeUpdate();
             // Phase 10 (Workstream 4): these user-scoped tables were previously
@@ -385,6 +387,29 @@ public class RestoreServiceImpl implements RestoreService {
                     .peek(t -> t.setUser(user))
                     .collect(Collectors.toList());
             testimonialRepository.saveAll(testimonials);
+        }
+
+        // K2 (§26b): additional projects are replaced ONLY when the backup
+        // carries the block (non-null, cf. the presentation block below).
+        // Legacy backups leave the user's current rows untouched — unlike
+        // the sections above, they are NOT cleared in step 1.
+        if (backupData.getAdditionalProjects() != null && additionalProjectRepository != null) {
+            if (user.getAdditionalProjects() != null && !user.getAdditionalProjects().isEmpty()) {
+                additionalProjectRepository.deleteAll(user.getAdditionalProjects());
+                user.getAdditionalProjects().clear();
+            }
+            // Flush the deletes before re-inserting the same UUIDs (unique
+            // constraint would otherwise see insert-before-delete ordering).
+            entityManager.flush();
+            List<AdditionalProject> additionalProjects = backupData.getAdditionalProjects().stream()
+                    .filter(Objects::nonNull)
+                    .peek(ap -> ap.setUser(user))
+                    .collect(Collectors.toList());
+            additionalProjectRepository.saveAll(additionalProjects);
+            if (user.getAdditionalProjects() != null) {
+                user.getAdditionalProjects().addAll(additionalProjects);
+            }
+            log.info("Restored {} additional project(s) for user {}", additionalProjects.size(), user.getEmail());
         }
 
         // 5. Phase 10 (Workstream 4): restore per-user setting overrides.

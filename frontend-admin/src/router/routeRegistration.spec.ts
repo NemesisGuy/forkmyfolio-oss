@@ -42,7 +42,7 @@ const LINK_NAMES_HISTORY = [
   'testimonials-public', 'qualifications-public', 'contact', 'project-details',
   // Dashboard cards / management pages
   'dashboard', 'profile', 'edit-account', 'edit-public-profile',
-  'my-projects', 'my-skills', 'my-experience', 'my-testimonials',
+  'my-projects', 'my-additional-projects', 'my-skills', 'my-experience', 'my-testimonials',
   'my-qualifications', 'my-backup', 'my-data-exports', 'my-guest-passes',
   'user-messages', 'display-settings', 'pdf-settings', 'export-settings',
   'my-presentation', 'presentation-website', 'presentation-brief', 'presentation-full',
@@ -80,6 +80,12 @@ describe('router route-name registration (UAT-5 regression)', () => {
     expect(routerProduction.hasRoute('job-tracker')).toBe(true);
     const resolved = routerProduction.resolve({ name: 'job-tracker', params: DEMO_SLUG_PARAM });
     expect(resolved.path).toBe('/demo-user/manage/job-tracker');
+  });
+
+  it('registers the additional-projects management page at the documented manage path', () => {
+    expect(routerProduction.hasRoute('my-additional-projects')).toBe(true);
+    const resolved = routerProduction.resolve({ name: 'my-additional-projects', params: DEMO_SLUG_PARAM });
+    expect(resolved.path).toBe('/demo-user/manage/additional-projects');
   });
 
   it('registers the presentation page and its three named tab children', () => {

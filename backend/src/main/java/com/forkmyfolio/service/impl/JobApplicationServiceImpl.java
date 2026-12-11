@@ -49,8 +49,16 @@ public class JobApplicationServiceImpl implements JobApplicationService {
     @Transactional
     public JobApplication createApplication(JobApplication application, String initialNote, User owner) {
         application.setOwner(owner);
-        application.setStatus(ApplicationStatus.DRAFT); // Default if not set
+        // K5 (KNOWN_ISSUES §26e): respect a status supplied at create time;
+        // DRAFT remains the default when none was provided.
+        ApplicationStatus requestedStatus = application.getStatus() == null
+                ? ApplicationStatus.DRAFT : application.getStatus();
+        application.setStatus(requestedStatus);
         application.setStatusUpdatedAt(LocalDateTime.now());
+        if (application.getAppliedAt() == null && isAppliedOrLater(requestedStatus)) {
+            application.setAppliedAt(application.getDiscoveredAt() != null
+                    ? application.getDiscoveredAt().atStartOfDay() : LocalDateTime.now());
+        }
 
         JobApplication savedApplication = jobApplicationRepository.save(application);
 
@@ -114,10 +122,17 @@ public class JobApplicationServiceImpl implements JobApplicationService {
         if (updates.getSalaryPeriod() != null)
             existing.setSalaryPeriod(updates.getSalaryPeriod());
 
-        // Handle status change
+        // Handle status change. K5: moving to an applied-or-later status
+        // stamps appliedAt (with the status-change instant) when the stored
+        // record has none and the update carries none.
         if (updates.getStatus() != null && updates.getStatus() != existing.getStatus()) {
+            LocalDateTime now = LocalDateTime.now();
             existing.setStatus(updates.getStatus());
-            existing.setStatusUpdatedAt(LocalDateTime.now());
+            existing.setStatusUpdatedAt(now);
+            if (updates.getAppliedAt() == null && existing.getAppliedAt() == null
+                    && isAppliedOrLater(updates.getStatus())) {
+                existing.setAppliedAt(now);
+            }
         }
 
         if (updates.getAppliedAt() != null) {
@@ -174,6 +189,15 @@ public class JobApplicationServiceImpl implements JobApplicationService {
         }
 
         jobApplicationNoteRepository.delete(note);
+    }
+
+    /**
+     * Applied-or-later = every status except the three pre-application
+     * states (DRAFT, PREPARING, INTERESTED).
+     */
+    static boolean isAppliedOrLater(ApplicationStatus status) {
+        return status != null && status != ApplicationStatus.DRAFT
+                && status != ApplicationStatus.PREPARING && status != ApplicationStatus.INTERESTED;
     }
 
     private void verifyOwnership(JobApplication application, User owner) {

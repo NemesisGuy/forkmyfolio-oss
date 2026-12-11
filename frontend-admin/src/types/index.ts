@@ -251,6 +251,8 @@ export interface CreateJobApplicationRequest {
   salaryRange?: string;
   salaryCurrency?: string;
   salaryPeriod?: string;
+  status?: ApplicationStatus;
+  appliedAt?: string;
   initialNote?: string;
 }
 

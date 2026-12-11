@@ -118,6 +118,13 @@ const routes = [
     meta: {requiresAuth: true},
   },
   {
+    path: '/:slug/manage/additional-projects',
+    name: 'my-additional-projects',
+    component: () => import('@/views/user/UserAdditionalProjectsPage.vue'),
+    props: true,
+    meta: {requiresAuth: true},
+  },
+  {
     path: '/:slug/manage/skills',
     name: 'my-skills',
     component: () => import('@/views/user/UserSkillsPage.vue'),

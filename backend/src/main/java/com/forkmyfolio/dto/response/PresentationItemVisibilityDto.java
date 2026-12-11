@@ -14,6 +14,8 @@ public class PresentationItemVisibilityDto {
 
     private String itemType;
     private String itemUuid;
+    private String label;
+    private String description;
     private String website;
     private String brief;
     private String full;

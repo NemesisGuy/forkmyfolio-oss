@@ -31,7 +31,7 @@ import java.util.stream.Collectors;
 @AllArgsConstructor
 @Builder
 @ToString(exclude = { "portfolioProfile", "projects", "userSkills", "experiences", "qualifications", "testimonials",
-        "contactMessages", "userSettings", "refreshTokens" })
+        "contactMessages", "userSettings", "refreshTokens", "additionalProjects" })
 @EqualsAndHashCode(of = "uuid")
 @com.fasterxml.jackson.annotation.JsonIgnoreProperties({ "hibernateLazyInitializer", "handler" })
 public class User implements UserDetails {
@@ -174,6 +174,12 @@ public class User implements UserDetails {
     @com.fasterxml.jackson.annotation.JsonIgnore
     @Builder.Default
     private Set<RefreshToken> refreshTokens = new HashSet<>();
+
+    /** K2 (KNOWN_ISSUES §26b): lightweight additional projects, same pattern as the other owned collections. */
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Builder.Default
+    private Set<AdditionalProject> additionalProjects = new HashSet<>();
 
     /**
      * Roles assigned to the user (e.g., ADMIN, USER).

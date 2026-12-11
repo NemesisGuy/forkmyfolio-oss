@@ -14,6 +14,7 @@ export * from './guestPass.api';
 export * from './policy.api';
 export * from './analytics.api';
 export * from './presentation.api';
+export * from './additionalProjects.api';
 
 // Also export the custom error class for convenience
 export { ApiError } from './ApiError';

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
+import { createRouter, createMemoryHistory } from 'vue-router';
 import UserSettingsPage from './UserSettingsPage.vue';
 
 /**
@@ -73,9 +74,32 @@ import {
 import { notificationService } from '@/services/notificationService.js';
 import { settingsService } from '@/services/settingsService.js';
 
+const makeRouter = () =>
+  createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      {
+        path: '/:slug/manage/settings/display',
+        name: 'display-settings',
+        component: { render: () => null },
+      },
+      {
+        path: '/:slug/manage/profile/edit-public-profile',
+        name: 'edit-public-profile',
+        component: { render: () => null },
+      },
+    ],
+  });
+
 const mountPage = async () => {
+  const router = makeRouter();
+  await router.push({ name: 'display-settings', params: { slug: 'me' } });
+  await router.isReady();
   const wrapper = mount(UserSettingsPage, {
-    global: { stubs: ['SuccessModal', 'ErrorModal', 'LoadingModal'] },
+    global: {
+      plugins: [router],
+      stubs: ['SuccessModal', 'ErrorModal', 'LoadingModal'],
+    },
   });
   // onMounted resolves the parallel profile+settings fetch AND waits a
   // deliberate 500ms "minDelay" before releasing the loading gate — advance
@@ -98,10 +122,14 @@ describe('UserSettingsPage.vue (Phase 7.4 §5 regression)', () => {
     storeState.isLoading.value = false;
     storeState.clearPortfolio.mockClear();
 
-    vi.mocked(getMyPublicProfile).mockResolvedValue({ isPublic: true } as never);
+    vi.mocked(getMyPublicProfile).mockResolvedValue({
+      isPublic: true,
+      coverLetterTemplate: 'Dear Hiring Manager,',
+    } as never);
     vi.mocked(settingsApi.getAll).mockResolvedValue([
       { name: 'portfolio.projects.show', description: 'Projects', value: 'true', uuid: 'uuid-projects' },
       { name: 'portfolio.contact.show', description: 'Contact', value: 'true', uuid: 'uuid-contact' },
+      { name: 'export.coverletter.public', description: 'Public cover letter', value: 'IN_PDF', uuid: 'uuid-coverletter-public' },
     ] as never);
   });
 
@@ -236,6 +264,97 @@ describe('UserSettingsPage.vue (Phase 7.4 §5 regression)', () => {
     expect(notificationService.add).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'error' })
     );
+  });
+
+  // --- K3: Cover Letter card (export.coverletter.public, auto-save) ---
+
+  it('renders the cover-letter switch checked when the setting is IN_PDF', async () => {
+    const wrapper = await mountPage();
+
+    const toggle = wrapper.find('#coverLetterToggle');
+    expect(toggle.exists()).toBe(true);
+    expect(toggle.element.checked).toBe(true);
+    expect(toggle.element.disabled).toBe(false);
+    expect(wrapper.text()).toContain('View Cover Letter button');
+    expect(wrapper.text()).toContain("visitors' downloads include your cover letter");
+  });
+
+  it('renders the cover-letter switch unchecked when the setting is OFF', async () => {
+    vi.mocked(settingsApi.getAll).mockResolvedValue([
+      { name: 'export.coverletter.public', description: 'Public cover letter', value: 'OFF', uuid: 'uuid-coverletter-public' },
+    ] as never);
+    const wrapper = await mountPage();
+
+    expect(wrapper.find('#coverLetterToggle').element.checked).toBe(false);
+  });
+
+  it('auto-saves OFF via settingsApi.update when switched off, without the section Save button', async () => {
+    vi.mocked(settingsApi.update).mockResolvedValue([
+      { name: 'export.coverletter.public', value: 'OFF' },
+    ] as never);
+    const wrapper = await mountPage();
+
+    await wrapper.find('#coverLetterToggle').setValue(false);
+    await flushPromises();
+
+    expect(settingsApi.update).toHaveBeenCalledWith([
+      { uuid: 'uuid-coverletter-public', value: 'OFF' },
+    ]);
+    expect(wrapper.findComponent({ name: 'SuccessModal' }).props('visible')).toBe(true);
+  });
+
+  it('auto-saves IN_PDF via settingsApi.update when switched on', async () => {
+    vi.mocked(settingsApi.getAll).mockResolvedValue([
+      { name: 'export.coverletter.public', description: 'Public cover letter', value: 'OFF', uuid: 'uuid-coverletter-public' },
+    ] as never);
+    vi.mocked(settingsApi.update).mockResolvedValue([
+      { name: 'export.coverletter.public', value: 'IN_PDF' },
+    ] as never);
+    const wrapper = await mountPage();
+
+    await wrapper.find('#coverLetterToggle').setValue(true);
+    await flushPromises();
+
+    expect(settingsApi.update).toHaveBeenCalledWith([
+      { uuid: 'uuid-coverletter-public', value: 'IN_PDF' },
+    ]);
+    expect(wrapper.find('#coverLetterToggle').element.checked).toBe(true);
+  });
+
+  it('disables the cover-letter switch (with edit-public-profile hint) when there is no letter text', async () => {
+    vi.mocked(getMyPublicProfile).mockResolvedValue({
+      isPublic: true,
+      coverLetterTemplate: '   ',
+    } as never);
+    const wrapper = await mountPage();
+
+    const toggle = wrapper.find('#coverLetterToggle');
+    expect(toggle.element.disabled).toBe(true);
+    const hintLink = wrapper.findAll('a').find((a) => a.attributes('href')?.includes('/manage/profile/edit-public-profile'));
+    expect(hintLink).toBeDefined();
+    expect(wrapper.text()).toContain('Add your cover letter text first');
+  });
+
+  it('disables the cover-letter switch when the setting row is missing', async () => {
+    vi.mocked(settingsApi.getAll).mockResolvedValue([
+      { name: 'portfolio.projects.show', description: 'Projects', value: 'true', uuid: 'uuid-projects' },
+    ] as never);
+    const wrapper = await mountPage();
+
+    expect(wrapper.find('#coverLetterToggle').element.disabled).toBe(true);
+  });
+
+  it('rolls the cover-letter switch back and shows the error modal on FAILURE', async () => {
+    vi.mocked(settingsApi.update).mockRejectedValueOnce(new Error('500 boom'));
+    const wrapper = await mountPage();
+
+    await wrapper.find('#coverLetterToggle').setValue(false);
+    await flushPromises();
+
+    // Optimistic value reverted to the server's IN_PDF state...
+    expect(wrapper.find('#coverLetterToggle').element.checked).toBe(true);
+    // ...and the failure surfaces via the Error modal, not a silent no-op.
+    expect(wrapper.findComponent({ name: 'ErrorModal' }).props('visible')).toBe(true);
   });
 
   // --- Phase 0.31 (TASKS §H1): the owner's Save-button dead-end ---

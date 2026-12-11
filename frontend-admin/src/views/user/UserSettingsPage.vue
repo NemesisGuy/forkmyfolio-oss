@@ -90,6 +90,53 @@
               </div>
             </div>
 
+            <!-- Cover Letter (K3): controls the SAME setting as the Export
+                 Settings page's "Include in visitors' downloads" switch
+                 (export.coverletter.public). Auto-saves on change. -->
+            <div class="card glass-card mb-4">
+              <div class="card-header">
+                <h5 class="mb-0">Cover Letter</h5>
+              </div>
+              <div class="card-body p-4 d-flex justify-content-between align-items-center">
+                <div>
+                  <h6 class="mb-0">
+                    <FileSignature class="me-2" />
+                    Cover letter on my public portfolio
+                  </h6>
+                  <small class="text-muted">
+                    When on, a View Cover Letter button appears on your public portfolio and
+                    visitors' downloads include your cover letter: their resume PDF starts with
+                    the letter and their Markdown export gains a Cover Letter section. This
+                    switch saves automatically as soon as you flip it — no Save button needed.
+                  </small>
+                  <p v-if="!hasCoverLetterText" class="small text-warning mb-0 mt-2">
+                    Add your cover letter text first — there is nothing to show visitors yet.
+                    <router-link :to="{ name: 'edit-public-profile', params: { slug: profileSlug } }">
+                      Edit Public Profile → Cover Letter
+                    </router-link>
+                  </p>
+                  <p v-else-if="!coverLetterSettingUuid" class="small text-warning mb-0 mt-2">
+                    The cover-letter setting was not found for your account, so this switch is unavailable.
+                  </p>
+                </div>
+                <div class="form-check form-switch form-switch-lg">
+                  <input
+                    id="coverLetterToggle"
+                    v-model="isCoverLetterPublic"
+                    :disabled="isCoverLetterLoading || coverLetterToggleDisabled"
+                    class="form-check-input"
+                    role="switch"
+                    type="checkbox"
+                    @change="handleCoverLetterChange"
+                  >
+                  <label class="form-check-label" for="coverLetterToggle">
+                    <span v-if="isCoverLetterLoading"
+                          class="spinner-border spinner-border-sm"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
             <!-- Section Visibility Form -->
             <form @submit.prevent="handleSaveSettings">
               <div class="card glass-card">
@@ -165,8 +212,9 @@
 </template>
 
 <script lang="ts" setup>
-import { nextTick, onMounted, ref } from 'vue';
-import { Lock, Unlock, Ban, Search, SearchX } from 'lucide-vue-next';
+import { computed, nextTick, onMounted, ref } from 'vue';
+import { useRoute } from 'vue-router';
+import { Lock, Unlock, Ban, Search, SearchX, FileSignature } from 'lucide-vue-next';
 import {
   getMyPublicProfile,
   settingsApi,
@@ -174,9 +222,11 @@ import {
   updateMyProfileIndexing
 } from '@/services/api/user.api.js';
 import { settingsService } from '@/services/settingsService.js';
+import { authService } from '@/services/authService.js';
 import { notificationService } from '@/services/notificationService.js';
 import { usePublicPortfolioStore } from '@/stores/publicPortfolioStore.js';
 import { ApiError } from '@/services/api/index.js';
+import type { User } from '@/types';
 import SuccessModal from '@/components/common/modals/SuccessModal.vue';
 import ErrorModal from '@/components/common/modals/ErrorModal.vue';
 import LoadingModal from '@/components/common/modals/LoadingModal.vue';
@@ -197,6 +247,25 @@ const isPortfolioPublic = ref(false);
 // Defaults to false (conservative) until the profile payload confirms otherwise.
 const isSearchIndexable = ref(false);
 const isIndexingLoading = ref(false);
+// K3: public cover-letter switch — the `export.coverletter.public` setting
+// (IN_PDF = on, OFF = off; the same setting the Export Settings page edits).
+// Disabled until the owner has cover-letter text AND the setting row exists.
+const PUBLIC_COVER_LETTER_SETTING = 'export.coverletter.public';
+const isCoverLetterPublic = ref(false);
+const isCoverLetterLoading = ref(false);
+const coverLetterSettingUuid = ref<string | null>(null);
+const hasCoverLetterText = ref(false);
+const coverLetterToggleDisabled = computed(
+  () => !hasCoverLetterText.value || !coverLetterSettingUuid.value
+);
+
+const route = useRoute();
+const profileSlug = computed(() => {
+  const param = route?.params?.slug;
+  if (typeof param === 'string' && param) return param;
+  if (Array.isArray(param) && param[0]) return String(param[0]);
+  return (authService.user.value as User | null)?.slug ?? '';
+});
 
 const isLoading = ref(true);
 const isSaving = ref(false);
@@ -239,6 +308,9 @@ onMounted(async () => {
     // absent field (pre-V13 backend payload) conservatively maps to false.
     isSearchIndexable.value =
       (profileStatus as { isSearchIndexable?: boolean }).isSearchIndexable === true;
+    // K3: cover-letter text presence gates the switch (blank = nothing to show).
+    hasCoverLetterText.value =
+      !!((profileStatus as { coverLetterTemplate?: string }).coverLetterTemplate ?? '').trim();
 
     // --- Process Section Settings ---
     const settingsMap = new Map((userEffectiveSettings as { name: string, description?: string, value: string, uuid: string }[]).map(s => [s.name, s]));
@@ -255,6 +327,14 @@ onMounted(async () => {
     originalSettings.value = Object.fromEntries(
       displaySettings.value.map(s => [s.key, s.value])
     );
+
+    // K3: public cover-letter setting from the same getAll() list. Fail-closed:
+    // only the literal IN_PDF (trimmed/upper-cased) counts as on, and a missing
+    // row leaves the switch disabled.
+    const coverLetterSetting = settingsMap.get(PUBLIC_COVER_LETTER_SETTING);
+    coverLetterSettingUuid.value = coverLetterSetting?.uuid ?? null;
+    isCoverLetterPublic.value =
+      (coverLetterSetting?.value ?? 'OFF').trim().toUpperCase() === 'IN_PDF';
 
   } catch (err: unknown) {
     console.error('Error loading settings page data:', err);
@@ -325,6 +405,45 @@ const handleIndexingChange = async () => {
     isSearchIndexable.value = !newValue;
   } finally {
     isIndexingLoading.value = false;
+  }
+};
+
+// K3: auto-save the public cover-letter switch on change, following the
+// master-visibility pattern above (optimistic flip, revert on failure).
+// NOTE: settingsApi's bulk-save method is `update` (not `updateSettings`).
+const handleCoverLetterChange = async () => {
+  const uuid = coverLetterSettingUuid.value;
+  const newValue = isCoverLetterPublic.value;
+  if (!uuid) {
+    // No setting row to save against — revert and surface the error modal.
+    isCoverLetterPublic.value = !newValue;
+    errorMessage.value = 'The cover-letter setting was not found for your account. Please refresh and try again.';
+    showErrorModal.value = true;
+    return;
+  }
+  isCoverLetterLoading.value = true;
+  try {
+    const updatedSettings = await settingsApi.update([
+      { uuid, value: newValue ? 'IN_PDF' : 'OFF' },
+    ]) as { name: string, value: string }[] | undefined;
+    // The backend returns the FULL refreshed effective list — sync the cache
+    // and re-read this setting from the authoritative response when present.
+    if (Array.isArray(updatedSettings)) {
+      settingsService.updateSettings(updatedSettings as never);
+      const refreshed = updatedSettings.find(s => s.name === PUBLIC_COVER_LETTER_SETTING);
+      if (refreshed) {
+        isCoverLetterPublic.value = refreshed.value.trim().toUpperCase() === 'IN_PDF';
+      }
+    }
+    showSuccessModal.value = true;
+  } catch (e: unknown) {
+    console.error('Cover letter preference update failed:', e);
+    // Revert the toggle on failure
+    isCoverLetterPublic.value = !newValue;
+    errorMessage.value = (e as Error).message || 'Failed to update the cover letter setting. Please try again.';
+    showErrorModal.value = true;
+  } finally {
+    isCoverLetterLoading.value = false;
   }
 };
 

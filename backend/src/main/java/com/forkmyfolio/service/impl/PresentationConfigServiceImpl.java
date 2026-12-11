@@ -1,12 +1,17 @@
 package com.forkmyfolio.service.impl;
 
 import com.forkmyfolio.exception.BadRequestException;
+import com.forkmyfolio.model.Experience;
 import com.forkmyfolio.model.PresentationBackup;
 import com.forkmyfolio.model.PresentationItemVisibility;
 import com.forkmyfolio.model.PresentationSectionConfig;
+import com.forkmyfolio.model.Project;
+import com.forkmyfolio.model.Qualification;
 import com.forkmyfolio.model.Setting;
+import com.forkmyfolio.model.Testimonial;
 import com.forkmyfolio.model.User;
 import com.forkmyfolio.model.UserSetting;
+import com.forkmyfolio.model.UserSkill;
 import com.forkmyfolio.model.enums.ExportMode;
 import com.forkmyfolio.model.enums.ItemVisibility;
 import com.forkmyfolio.model.enums.PresentationFormat;
@@ -94,7 +99,7 @@ public class PresentationConfigServiceImpl implements PresentationConfigService 
             formats.put(format.name(), new PresentationConfigData.FormatConfigData(
                     sections, context.mode(), context.pdfTemplateOverride()));
         }
-        return new PresentationConfigData(formats, itemData(itemRepository.findByUserId(owner.getId())));
+        return new PresentationConfigData(formats, itemData(owner));
     }
 
     @Override
@@ -420,21 +425,165 @@ public class PresentationConfigServiceImpl implements PresentationConfigService 
     // Validation / helpers
     // ------------------------------------------------------------------
 
-    private List<PresentationConfigData.ItemVisibilityData> itemData(
-            List<PresentationItemVisibility> rows) {
-        List<PresentationConfigData.ItemVisibilityData> result = new ArrayList<>();
-        for (PresentationItemVisibility row : rows) {
-            if (row == null) {
+    /**
+     * K1: UNION of every item the owner currently owns, overlaid with any
+     * persisted tri-state row. An item with no persisted row defaults to
+     * INHERIT/INHERIT/INHERIT; a persisted row whose entity no longer exists
+     * (orphan) is excluded. Labels/descriptions are derived from the owning
+     * entity so the matrix is identifiable without a UUID lookup.
+     */
+    private List<PresentationConfigData.ItemVisibilityData> itemData(User owner) {
+        // Persisted rows indexed by type-qualified key.
+        Map<String, PresentationItemVisibility> persisted = new HashMap<>();
+        for (PresentationItemVisibility row : itemRepository.findByUserId(owner.getId())) {
+            if (row == null || row.getItemType() == null || row.getItemUuid() == null) {
                 continue;
             }
-            result.add(new PresentationConfigData.ItemVisibilityData(
-                    row.getItemType(),
-                    row.getItemUuid(),
-                    ItemVisibility.parse(row.getWebsiteVisibility()),
-                    ItemVisibility.parse(row.getBriefVisibility()),
-                    ItemVisibility.parse(row.getFullVisibility())));
+            UUID uuid = parseUuidOrNull(row.getItemUuid());
+            if (uuid == null) {
+                continue;
+            }
+            String type = row.getItemType().trim().toUpperCase(Locale.ROOT);
+            if (!ITEM_TYPES.contains(type)) {
+                continue;
+            }
+            persisted.put(type + "|" + uuid, row);
         }
+
+        List<PresentationConfigData.ItemVisibilityData> result = new ArrayList<>();
+
+        for (Experience experience : safeList(experienceRepository.findByUser(owner))) {
+            if (experience == null || experience.getUuid() == null) {
+                continue;
+            }
+            PresentationItemVisibility row = persisted.get("EXPERIENCE|" + experience.getUuid());
+            result.add(new PresentationConfigData.ItemVisibilityData(
+                    "EXPERIENCE", experience.getUuid().toString(),
+                    trimToNull(experience.getJobTitle()),
+                    experienceDescription(experience),
+                    websiteOf(row), briefOf(row), fullOf(row)));
+        }
+
+        for (Project project : safeList(projectRepository.findByUser(owner))) {
+            if (project == null || project.getUuid() == null) {
+                continue;
+            }
+            PresentationItemVisibility row = persisted.get("PROJECT|" + project.getUuid());
+            result.add(new PresentationConfigData.ItemVisibilityData(
+                    "PROJECT", project.getUuid().toString(),
+                    trimToNull(project.getTitle()),
+                    snippet(project.getDescription()),
+                    websiteOf(row), briefOf(row), fullOf(row)));
+        }
+
+        for (UserSkill userSkill : safeList(userSkillRepository.findByUserWithSkill(owner))) {
+            if (userSkill == null || userSkill.getUuid() == null) {
+                continue;
+            }
+            PresentationItemVisibility row = persisted.get("USERSKILL|" + userSkill.getUuid());
+            result.add(new PresentationConfigData.ItemVisibilityData(
+                    "USERSKILL", userSkill.getUuid().toString(),
+                    userSkill.getSkill() == null ? null : trimToNull(userSkill.getSkill().getName()),
+                    userSkillDescription(userSkill),
+                    websiteOf(row), briefOf(row), fullOf(row)));
+        }
+
+        for (Qualification qualification : safeList(qualificationRepository.findByUser(owner))) {
+            if (qualification == null || qualification.getUuid() == null) {
+                continue;
+            }
+            PresentationItemVisibility row = persisted.get("QUALIFICATION|" + qualification.getUuid());
+            result.add(new PresentationConfigData.ItemVisibilityData(
+                    "QUALIFICATION", qualification.getUuid().toString(),
+                    trimToNull(qualification.getQualificationName()),
+                    qualificationDescription(qualification),
+                    websiteOf(row), briefOf(row), fullOf(row)));
+        }
+
+        for (Testimonial testimonial : safeList(testimonialRepository.findByUser(owner))) {
+            if (testimonial == null || testimonial.getUuid() == null) {
+                continue;
+            }
+            PresentationItemVisibility row = persisted.get("TESTIMONIAL|" + testimonial.getUuid());
+            result.add(new PresentationConfigData.ItemVisibilityData(
+                    "TESTIMONIAL", testimonial.getUuid().toString(),
+                    trimToNull(testimonial.getAuthorName()),
+                    snippet(testimonial.getQuote()),
+                    websiteOf(row), briefOf(row), fullOf(row)));
+        }
+
         return result;
+    }
+
+    private static <T> List<T> safeList(List<T> items) {
+        return items == null ? List.of() : items;
+    }
+
+    /** Missing persisted row = INHERIT in every format. */
+    private static ItemVisibility websiteOf(PresentationItemVisibility row) {
+        return row == null ? ItemVisibility.INHERIT : ItemVisibility.parse(row.getWebsiteVisibility());
+    }
+
+    private static ItemVisibility briefOf(PresentationItemVisibility row) {
+        return row == null ? ItemVisibility.INHERIT : ItemVisibility.parse(row.getBriefVisibility());
+    }
+
+    private static ItemVisibility fullOf(PresentationItemVisibility row) {
+        return row == null ? ItemVisibility.INHERIT : ItemVisibility.parse(row.getFullVisibility());
+    }
+
+    private static String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    /** Trimmed one-line snippet capped at ~120 characters. */
+    private static String snippet(String value) {
+        if (value == null) {
+            return null;
+        }
+        String normalized = value.replaceAll("\\s+", " ").trim();
+        if (normalized.isEmpty()) {
+            return null;
+        }
+        return normalized.length() > 120 ? normalized.substring(0, 120).trim() : normalized;
+    }
+
+    private static String joinParts(String... parts) {
+        List<String> kept = new ArrayList<>();
+        for (String part : parts) {
+            String trimmed = trimToNull(part);
+            if (trimmed != null) {
+                kept.add(trimmed);
+            }
+        }
+        return kept.isEmpty() ? null : String.join(" · ", kept);
+    }
+
+    private static String experienceDescription(Experience experience) {
+        String years = null;
+        if (experience.getStartDate() != null) {
+            String startYear = String.valueOf(experience.getStartDate().getYear());
+            String endYear = experience.getEndDate() == null ? "Present"
+                    : String.valueOf(experience.getEndDate().getYear());
+            years = startYear + "-" + endYear;
+        }
+        return joinParts(experience.getCompanyName(), years);
+    }
+
+    private static String userSkillDescription(UserSkill userSkill) {
+        String category = userSkill.getSkill() == null ? null : userSkill.getSkill().getCategory();
+        String level = userSkill.getLevel() == null ? null : userSkill.getLevel().name();
+        return joinParts(category, level);
+    }
+
+    private static String qualificationDescription(Qualification qualification) {
+        String year = qualification.getCompletionYear() == null ? null
+                : String.valueOf(qualification.getCompletionYear());
+        return joinParts(qualification.getInstitutionName(), year);
     }
 
     private String nameOf(ItemVisibility value) {

@@ -46,4 +46,11 @@ public class PortfolioBackupDto {
      */
     @Schema(description = "Optional per-format presentation configuration. Absent in legacy backups.")
     private PresentationBackupDto presentation;
+
+    /**
+     * K2 (§26b): lightweight additional projects. Optional — absent (null)
+     * in legacy backups; restore leaves current rows untouched then.
+     */
+    @Schema(description = "Optional additional projects. Absent in legacy backups.")
+    private List<AdditionalProjectDto> additionalProjects;
 }

@@ -1,0 +1,44 @@
+package com.forkmyfolio.dto.update;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import lombok.Data;
+import org.hibernate.validator.constraints.URL;
+
+@Data
+@Schema(name = "UpdateAdditionalProjectRequest", description = "Request body for updating an existing additional project.")
+public class UpdateAdditionalProjectRequest {
+
+    @NotBlank(message = "Additional project name cannot be blank")
+    @Size(max = 255, message = "Additional project name must be at most 255 characters")
+    @Schema(description = "The name of the additional project.", example = "Homelab monitoring dashboard", requiredMode = Schema.RequiredMode.REQUIRED)
+    private String name;
+
+    @Size(max = 500, message = "Summary must be at most 500 characters")
+    @Schema(description = "One-line summary of the additional project.")
+    private String summary;
+
+    @Size(max = 255, message = "Tech stack must be at most 255 characters")
+    @Schema(description = "Free-form tech stack label.")
+    private String techStack;
+
+    @URL(message = "Live URL must be a valid URL")
+    @Size(max = 512, message = "Live URL must be at most 512 characters")
+    @Schema(description = "URL to the live deployment, if any.")
+    private String liveUrl;
+
+    @URL(message = "Repository URL must be a valid URL")
+    @Size(max = 512, message = "Repository URL must be at most 512 characters")
+    @Schema(description = "URL to the project's code repository, if any.")
+    private String repoUrl;
+
+    @NotNull(message = "Visibility status cannot be null.")
+    @Schema(description = "Whether the entry is visible on the public portfolio and in exports.", example = "true", requiredMode = Schema.RequiredMode.REQUIRED)
+    private Boolean visible;
+
+    @NotNull(message = "Display order cannot be null.")
+    @Schema(description = "The order in which this entry should be displayed.", example = "0", requiredMode = Schema.RequiredMode.REQUIRED)
+    private Integer displayOrder;
+}

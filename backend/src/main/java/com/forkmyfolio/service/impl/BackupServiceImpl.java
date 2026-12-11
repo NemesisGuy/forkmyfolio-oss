@@ -67,6 +67,10 @@ public class BackupServiceImpl implements BackupService {
                                 // Phase 1: round-trip the per-format presentation
                                 // config so previews/exports survive a restore.
                                 .presentation(presentationConfigService.exportPresentationData(user))
+                                // K2: lightweight additional projects ride along.
+                                .additionalProjects(user.getAdditionalProjects() == null
+                                                ? new ArrayList<>()
+                                                : new ArrayList<>(user.getAdditionalProjects()))
                                 .build();
                 initializePortfolioBackup(backup);
                 return backup;

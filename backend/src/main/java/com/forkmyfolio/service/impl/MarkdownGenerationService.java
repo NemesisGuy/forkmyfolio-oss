@@ -129,9 +129,14 @@ public class MarkdownGenerationService {
                     }
                 }
                 case "projects" -> {
-                    if (!data.projects().isEmpty()) {
+                    boolean hasAdditional = data.additionalProjects() != null
+                            && !data.additionalProjects().isEmpty();
+                    if (!data.projects().isEmpty() || hasAdditional) {
                         md.append("## 🚀 Projects\n\n");
                         data.projects().forEach(proj -> appendProject(md, proj, brief));
+                        if (hasAdditional) {
+                            appendAdditionalProjects(md, data.additionalProjects());
+                        }
                         md.append("---\n\n");
                     }
                 }
@@ -278,6 +283,35 @@ public class MarkdownGenerationService {
             String skills = proj.getSkills().stream().map(Skill::getName).collect(Collectors.joining(" | "));
             md.append("**Technologies:** ").append(skills).append("\n\n");
         }
+    }
+
+    /**
+     * K2 (§26b): compact additional-projects bullets under Projects —
+     * {@code - **Name** — summary (tech) · [Live](url) · [Repo](url)},
+     * omitting any missing part. Never renders when the list is empty.
+     */
+    private void appendAdditionalProjects(StringBuilder md, List<AdditionalProject> additionalProjects) {
+        md.append("### Additional projects\n\n");
+        for (AdditionalProject project : additionalProjects) {
+            if (project == null || project.getName() == null || project.getName().isBlank()) {
+                continue;
+            }
+            md.append("- **").append(project.getName()).append("**");
+            if (project.getSummary() != null && !project.getSummary().isBlank()) {
+                md.append(" — ").append(project.getSummary().trim());
+            }
+            if (project.getTechStack() != null && !project.getTechStack().isBlank()) {
+                md.append(" (").append(project.getTechStack().trim()).append(")");
+            }
+            if (project.getLiveUrl() != null && !project.getLiveUrl().isBlank()) {
+                md.append(" · [Live](").append(project.getLiveUrl().trim()).append(")");
+            }
+            if (project.getRepoUrl() != null && !project.getRepoUrl().isBlank()) {
+                md.append(" · [Repo](").append(project.getRepoUrl().trim()).append(")");
+            }
+            md.append("\n");
+        }
+        md.append("\n");
     }
 
     private void appendSkills(StringBuilder md, List<Skill> skills) {

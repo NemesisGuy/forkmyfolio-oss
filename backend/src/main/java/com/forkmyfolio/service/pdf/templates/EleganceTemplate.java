@@ -2,6 +2,7 @@ package com.forkmyfolio.service.pdf.templates;
 
 import com.forkmyfolio.util.ExperienceOrdering;
 
+import com.forkmyfolio.model.AdditionalProject;
 import com.forkmyfolio.model.Experience;
 import com.forkmyfolio.model.PortfolioProfile;
 import com.forkmyfolio.model.Project;
@@ -97,7 +98,7 @@ public class EleganceTemplate implements PortfolioPdfTemplate {
         createExperienceSection(document, data.experiences(), brief);
 
         // 5. Projects
-        createProjectsSection(document, data.projects(), brief);
+        createProjectsSection(document, data, brief);
 
         // 6. Qualifications
         createQualificationsSection(document, data.qualifications(), brief);
@@ -359,9 +360,16 @@ public class EleganceTemplate implements PortfolioPdfTemplate {
      * Phase 8.3: in BRIEF mode the long-form description is omitted and the
      * key-feature list is capped at three.
      */
-    private void createProjectsSection(Document doc, List<Project> projects, boolean brief)
+    private void createProjectsSection(Document doc, PortfolioData data, boolean brief)
             throws DocumentException {
-        if (projects.isEmpty()) return;
+        List<Project> projects = data.projects() == null ? List.of() : data.projects();
+        // K2 (§26b): compact additional projects follow the full projects
+        // inside this section; either list alone renders the section.
+        List<AdditionalProject> additional = data.additionalProjects() == null ? List.of()
+                : data.additionalProjects().stream()
+                        .filter(ap -> ap != null && ap.getName() != null && !ap.getName().isBlank())
+                        .collect(Collectors.toList());
+        if (projects.isEmpty() && additional.isEmpty()) return;
         Paragraph heading = new Paragraph("PROJECTS", new Font(headingFont, 14, Font.NORMAL, ACCENT_COLOR));
         heading.setSpacingBefore(20);
         heading.setSpacingAfter(5);
@@ -419,6 +427,37 @@ public class EleganceTemplate implements PortfolioPdfTemplate {
                 Paragraph gap = new Paragraph(" ");
                 gap.setSpacingAfter(10); // gap before next entry
                 doc.add(gap);
+            }
+        }
+
+        // K2 (§26b): compact additional-projects bullets (visible URLs as text).
+        if (!additional.isEmpty()) {
+            Paragraph additionalHeading = new Paragraph("Additional Projects",
+                    new Font(bodyFont, 10, Font.BOLD, TEXT_COLOR));
+            additionalHeading.setIndentationLeft(10);
+            additionalHeading.setSpacingBefore(2);
+            additionalHeading.setSpacingAfter(1);
+            doc.add(additionalHeading);
+            for (AdditionalProject ap : additional) {
+                StringBuilder line = new StringBuilder("– ").append(ap.getName().trim());
+                if (ap.getSummary() != null && !ap.getSummary().isBlank()) {
+                    line.append(" — ").append(ap.getSummary().trim());
+                }
+                if (ap.getTechStack() != null && !ap.getTechStack().isBlank()) {
+                    line.append(" (").append(ap.getTechStack().trim()).append(")");
+                }
+                if (ap.getLiveUrl() != null && !ap.getLiveUrl().isBlank()) {
+                    line.append(" · Live: ").append(ap.getLiveUrl().trim());
+                }
+                if (ap.getRepoUrl() != null && !ap.getRepoUrl().isBlank()) {
+                    line.append(" · Repo: ").append(ap.getRepoUrl().trim());
+                }
+                Paragraph bullet = new Paragraph(line.toString(),
+                        new Font(bodyFont, 10, Font.NORMAL, TEXT_COLOR));
+                bullet.setIndentationLeft(24);
+                bullet.setLeading(0, 1.2f);
+                bullet.setSpacingAfter(1);
+                doc.add(bullet);
             }
         }
     }

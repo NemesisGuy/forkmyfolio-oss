@@ -27,6 +27,7 @@ public class BackupMapper {
     private final ExperienceMapper experienceMapper;
     private final TestimonialMapper testimonialMapper;
     private final QualificationMapper qualificationMapper;
+    private final AdditionalProjectMapper additionalProjectMapper;
 
     /**
      * Converts a PortfolioBackupDto to a PortfolioBackup domain container.
@@ -92,6 +93,15 @@ public class BackupMapper {
         // the null is preserved so restore leaves current config intact.
         domain.setPresentation(toPresentationDomain(dto.getPresentation()));
 
+        // K2: additional projects. Legacy backups carry no block (null) —
+        // preserved as null so restore leaves current rows untouched.
+        if (dto.getAdditionalProjects() != null) {
+            domain.setAdditionalProjects(dto.getAdditionalProjects().stream()
+                    .filter(Objects::nonNull)
+                    .map(apDto -> additionalProjectMapper.toEntityFromDto(apDto, user))
+                    .collect(Collectors.toList()));
+        }
+
         return domain;
     }
 
@@ -145,7 +155,7 @@ public class BackupMapper {
                 ? null
                 : domain.getItems().stream()
                         .filter(Objects::nonNull)
-                        .map(i -> new PresentationItemVisibilityDto(i.getItemType(), i.getItemUuid(),
+                        .map(i -> new PresentationItemVisibilityDto(i.getItemType(), i.getItemUuid(), null, null,
                                 i.getWebsiteVisibility(), i.getBriefVisibility(), i.getFullVisibility()))
                         .collect(Collectors.toList());
         return new PresentationBackupDto(sections, items);
@@ -213,6 +223,14 @@ public class BackupMapper {
 
         // Phase 1: optional presentation block.
         dto.setPresentation(toPresentationDto(domain.getPresentation()));
+
+        // K2: additional projects (null stays absent for legacy-shaped domains).
+        if (domain.getAdditionalProjects() != null) {
+            dto.setAdditionalProjects(domain.getAdditionalProjects().stream()
+                    .filter(Objects::nonNull)
+                    .map(additionalProjectMapper::toDto)
+                    .collect(Collectors.toList()));
+        }
 
         return dto;
     }

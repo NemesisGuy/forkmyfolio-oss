@@ -54,6 +54,8 @@ public class PresentationMapper {
                 items.add(new PresentationItemVisibilityDto(
                         item.itemType(),
                         item.itemUuid(),
+                        item.label(),
+                        item.description(),
                         name(item.website()),
                         name(item.brief()),
                         name(item.full())));
@@ -99,6 +101,8 @@ public class PresentationMapper {
                 items.add(new PresentationConfigData.ItemVisibilityData(
                         item.getItemType(),
                         item.getItemUuid(),
+                        item.getLabel(),
+                        item.getDescription(),
                         parseVisibility(item.getWebsite()),
                         parseVisibility(item.getBrief()),
                         parseVisibility(item.getFull())));
