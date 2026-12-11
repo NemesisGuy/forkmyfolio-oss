@@ -1,0 +1,131 @@
+# Woodpecker CI pipeline for ForkMyFolio (public OSS repo).
+#
+# SECURITY: this file must NEVER contain credentials. Docker Hub login uses
+# Woodpecker secrets (Settings -> Secrets in the Woodpecker UI), injected as
+# DOCKER_USERNAME / DOCKER_PASSWORD via from_secret below. Image names are
+# already public (Docker Hub: nemesisguy/forkmyfolio-*-oss), so referencing
+# them here leaks nothing private.
+#
+# Required secrets (owner: create in Woodpecker before first run):
+#   DOCKER_USERNAME   - Docker Hub username (or CI access-token user)
+#   DOCKER_PASSWORD   - Docker Hub password / access token (push scope)
+#
+# Behaviour:
+#   - push to main          -> tests, then images tagged :dev
+#   - tag v<version>        -> tests, then images tagged :<version> (e.g. :v1.4.8.3)
+#   - manual run            -> tests, then images tagged :dev
+#   - build steps depend on their test steps (a red test blocks the push)
+#
+# Agent requirements:
+#   - test-backend runs Testcontainers (MySQL) -> needs the Docker socket on
+#     the agent (volume mount below; Ryuk disabled to reduce requirements).
+#   - build steps use the Docker socket (host daemon builds the images).
+#   - Optional speed-up: mount a persistent Maven/npm cache volume on the
+#     agent and uncomment the volumes noted inline.
+#
+# NOT in CI (yet): Playwright e2e — it needs the full stack + seeded DEV data;
+# it stays the documented manual DEV gate until a stack-in-CI design exists.
+
+steps:
+  test-backend:
+    image: maven:3.9-eclipse-temurin-21
+    commands:
+      - echo "Running backend tests..."
+      - cd backend && mvn -B test
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # - m2-cache:/root/.m2/repository   # optional persistent Maven cache
+    environment:
+      TESTCONTAINERS_RYUK_DISABLED: "true"
+    when:
+      event: [push, tag, manual]
+
+  test-frontend-admin:
+    image: node:22-alpine
+    commands:
+      - echo "Running admin frontend unit tests + lint..."
+      - cd frontend-admin && npm ci --no-audit --no-fund
+      - cd frontend-admin && npx vitest run
+      - cd frontend-admin && npx eslint .
+    when:
+      event: [push, tag, manual]
+
+  test-frontend-public:
+    image: node:22-alpine
+    commands:
+      - echo "Running public frontend unit tests..."
+      - cd frontend-public && npm ci --no-audit --no-fund
+      - cd frontend-public && npx vitest run
+    when:
+      event: [push, tag, manual]
+
+  build-backend:
+    depends_on: [test-backend]
+    image: docker:27
+    commands:
+      - echo "Building backend..."
+      - echo $${DOCKER_PASSWORD} | docker login -u $${DOCKER_USERNAME} --password-stdin
+      - TAG=$${CI_COMMIT_TAG:-dev}; docker build --no-cache -t nemesisguy/forkmyfolio-backend-oss:$$TAG backend
+      - TAG=$${CI_COMMIT_TAG:-dev}; docker push nemesisguy/forkmyfolio-backend-oss:$$TAG
+    environment:
+      DOCKER_USERNAME:
+        from_secret: DOCKER_USERNAME
+      DOCKER_PASSWORD:
+        from_secret: DOCKER_PASSWORD
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    when:
+      event: [push, tag, manual]
+
+  build-frontend:
+    depends_on: [test-frontend-admin]
+    image: docker:27
+    commands:
+      - echo "Building admin frontend..."
+      - echo $${DOCKER_PASSWORD} | docker login -u $${DOCKER_USERNAME} --password-stdin
+      - TAG=$${CI_COMMIT_TAG:-dev}; docker build --no-cache -t nemesisguy/forkmyfolio-frontend-oss:$$TAG frontend-admin
+      - TAG=$${CI_COMMIT_TAG:-dev}; docker push nemesisguy/forkmyfolio-frontend-oss:$$TAG
+    environment:
+      DOCKER_USERNAME:
+        from_secret: DOCKER_USERNAME
+      DOCKER_PASSWORD:
+        from_secret: DOCKER_PASSWORD
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    when:
+      event: [push, tag, manual]
+
+  build-nuxt:
+    depends_on: [test-frontend-public]
+    image: docker:27
+    commands:
+      - echo "Building public frontend (Nuxt)..."
+      - echo $${DOCKER_PASSWORD} | docker login -u $${DOCKER_USERNAME} --password-stdin
+      - TAG=$${CI_COMMIT_TAG:-dev}; docker build --no-cache -t nemesisguy/forkmyfolio-nuxt-oss:$$TAG frontend-public
+      - TAG=$${CI_COMMIT_TAG:-dev}; docker push nemesisguy/forkmyfolio-nuxt-oss:$$TAG
+    environment:
+      DOCKER_USERNAME:
+        from_secret: DOCKER_USERNAME
+      DOCKER_PASSWORD:
+        from_secret: DOCKER_PASSWORD
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    when:
+      event: [push, tag, manual]
+
+  build-proxy:
+    image: docker:27
+    commands:
+      - echo "Building edge proxy..."
+      - echo $${DOCKER_PASSWORD} | docker login -u $${DOCKER_USERNAME} --password-stdin
+      - TAG=$${CI_COMMIT_TAG:-dev}; docker build --no-cache -t nemesisguy/forkmyfolio-proxy-oss:$$TAG deploy/proxy
+      - TAG=$${CI_COMMIT_TAG:-dev}; docker push nemesisguy/forkmyfolio-proxy-oss:$$TAG
+    environment:
+      DOCKER_USERNAME:
+        from_secret: DOCKER_USERNAME
+      DOCKER_PASSWORD:
+        from_secret: DOCKER_PASSWORD
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    when:
+      event: [push, tag, manual]
