@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.3] - 2026-12-11
+
+### ✨ Features
+
+- **Job Applications: explicit “All” status chip.** The status-chip row now
+  starts with an **All** chip showing the count of applications in the
+  unfiltered view (archived entries excluded unless “Show archived” is on).
+  It is active by default; clicking any status chip filters to that status,
+  and clicking **All** returns to the full list. Previously “All” was only
+  reachable via the Status dropdown (“All statuses”) or by re-clicking the
+  active chip.
+
 ## [1.4.8.2] - 2026-12-11
 
 ### 🐛 Fixes

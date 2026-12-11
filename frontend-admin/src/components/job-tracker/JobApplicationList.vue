@@ -52,6 +52,14 @@ const statusCounts = computed(() => {
   return counts;
 });
 
+// Count shown by the "All" chip: what the unfiltered (ALL) view actually
+// displays — archived entries only count when Show archived is on.
+const allCount = computed(() =>
+  showArchived.value
+    ? applications.value.length
+    : applications.value.length - (statusCounts.value.get('ARCHIVED') ?? 0),
+);
+
 const filteredApplications = computed(() => {
   let list = [...applications.value];
 
@@ -235,6 +243,17 @@ onMounted(() => {
     <template v-else>
       <!-- Status summary chips -->
       <div class="d-flex flex-wrap gap-2 mb-3" data-testid="status-summary">
+        <button
+          class="btn btn-sm"
+          :class="statusFilter === 'ALL' ? 'btn-light' : 'btn-outline-secondary'"
+          type="button"
+          data-testid="status-chip-all"
+          :aria-pressed="statusFilter === 'ALL'"
+          @click="statusFilter = 'ALL'"
+        >
+          All
+          <span class="badge ms-1 bg-primary">{{ allCount }}</span>
+        </button>
         <button
           v-for="status in APPLICATION_STATUS_ORDER"
           :key="status"

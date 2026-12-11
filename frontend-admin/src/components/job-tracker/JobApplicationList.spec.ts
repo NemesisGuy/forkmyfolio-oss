@@ -171,6 +171,31 @@ describe('JobApplicationList.vue (Phase 8.4)', () => {
     expect(wrapper.findAll('.card-title').map(c => c.text())).toEqual(['Backend Engineer']);
   });
 
+  it('renders an explicit All chip (active by default) that restores the unfiltered list', async () => {
+    const wrapper = await mountPage();
+
+    const allChip = wrapper.find('[data-testid="status-chip-all"]');
+    expect(allChip.exists()).toBe(true);
+    // richList has 5 entries, 1 archived (hidden by default) → All shows 4
+    expect(allChip.text()).toContain('All');
+    expect(allChip.text()).toContain('4');
+    expect(allChip.classes()).toContain('btn-light');
+
+    // Filter to a single status, then restore via the All chip
+    const chip = wrapper.findAll('[data-testid="status-summary"] button')
+      .find(b => b.text().includes('Interested'))!;
+    await chip.trigger('click');
+    expect(wrapper.findAll('.card-title')).toHaveLength(1);
+
+    await allChip.trigger('click');
+    expect(wrapper.findAll('.card-title')).toHaveLength(4);
+    expect(allChip.classes()).toContain('btn-light');
+
+    // With Show archived on, the All count includes the archived entry
+    await wrapper.find('#show-archived').setValue(true);
+    expect(allChip.text()).toContain('5');
+  });
+
   // --- Phase 0.32 (TASKS §I2): view toggle, board DnD, CSV export ---
 
   it('view toggle switches between grid and board', async () => {
@@ -266,9 +291,14 @@ describe('JobApplicationList.vue (Phase 8.4)', () => {
     // The page heading inherits the theme-aware body colour instead
     expect(wrapper.find('h2').classes()).not.toContain('text-white');
 
-    // Inactive status chips + the board toggle use the house outline
+    // Inactive status chips + the board toggle use the house outline.
+    // The All chip starts active (statusFilter defaults to ALL), so it is the
+    // one solid chip; every per-status chip is outlined.
     const summary = wrapper.find('[data-testid="status-summary"]');
-    for (const chip of summary.findAll('button')) {
+    const chips = summary.findAll('button');
+    expect(chips[0].attributes('data-testid')).toBe('status-chip-all');
+    expect(chips[0].classes()).toContain('btn-light');
+    for (const chip of chips.slice(1)) {
       expect(chip.classes()).toContain('btn-outline-secondary');
     }
     expect(wrapper.find('[data-testid="view-board"]').classes())
