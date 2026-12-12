@@ -31,6 +31,25 @@ class BackupServiceImplTest {
     @Mock
     private com.forkmyfolio.service.PresentationConfigService presentationConfigService;
 
+    // Audit hill climb (§27): extended-domain repositories
+    @Mock
+    private com.forkmyfolio.repository.JobApplicationRepository jobApplicationRepository;
+
+    @Mock
+    private com.forkmyfolio.repository.ContactMessageRepository contactMessageRepository;
+
+    @Mock
+    private com.forkmyfolio.repository.GuestPassRepository guestPassRepository;
+
+    @Mock
+    private com.forkmyfolio.repository.UserAnalyticsConfigRepository userAnalyticsConfigRepository;
+
+    @Mock
+    private com.forkmyfolio.repository.AnnouncementRepository announcementRepository;
+
+    @Mock
+    private com.forkmyfolio.repository.VisitorStatsRepository visitorStatsRepository;
+
     @InjectMocks
     private BackupServiceImpl backupService;
 
@@ -39,6 +58,7 @@ class BackupServiceImplTest {
     @BeforeEach
     void setUp() {
         testUser = new User();
+        testUser.setId(7L);
         testUser.setPortfolioProfile(new PortfolioProfile());
         testUser.setProjects(Set.of(new Project()));
 
@@ -66,6 +86,20 @@ class BackupServiceImplTest {
 
     @Test
     void createBackupForUser_withFullData_shouldPopulateAllFields() {
+        // Audit hill climb (§27): extended domains load via repositories.
+        JobApplication jobApp = new JobApplication();
+        jobApp.setJobTitle("Backend Engineer");
+        when(jobApplicationRepository.findByOwner(testUser)).thenReturn(java.util.List.of(jobApp));
+        ContactMessage message = new ContactMessage();
+        message.setEmail("visitor@example.com");
+        when(contactMessageRepository.findByUserOrderByCreatedAtDesc(testUser))
+                .thenReturn(java.util.List.of(message));
+        GuestPass pass = new GuestPass();
+        pass.setLabel("Recruiter");
+        when(guestPassRepository.findByOwner(testUser)).thenReturn(java.util.List.of(pass));
+        UserAnalyticsConfig config = new UserAnalyticsConfig();
+        when(userAnalyticsConfigRepository.findByUserId(7L)).thenReturn(java.util.Optional.of(config));
+
         // Act
         PortfolioBackup backup = backupService.createBackupForUser(testUser);
 
@@ -82,6 +116,11 @@ class BackupServiceImplTest {
         assertEquals(1, backup.getSettings().size());
         assertEquals("portfolio.projects.show", backup.getSettings().get(0).getName());
         assertEquals("false", backup.getSettings().get(0).getValue());
+        // Audit hill climb (§27): extended domains populated from repositories
+        assertEquals(1, backup.getJobApplications().size());
+        assertEquals(1, backup.getContactMessages().size());
+        assertEquals(1, backup.getGuestPasses().size());
+        assertNotNull(backup.getUserAnalyticsConfig());
     }
 
     @Test

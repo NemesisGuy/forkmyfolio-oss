@@ -18,6 +18,36 @@ public class BackupServiceImpl implements BackupService {
         private final com.forkmyfolio.repository.UserRepository userRepository;
         private final com.forkmyfolio.repository.SkillRepository skillRepository;
         private final com.forkmyfolio.service.PresentationConfigService presentationConfigService;
+        // Audit hill climb (§27): extended per-user domains + system globals.
+        private final com.forkmyfolio.repository.JobApplicationRepository jobApplicationRepository;
+        private final com.forkmyfolio.repository.ContactMessageRepository contactMessageRepository;
+        private final com.forkmyfolio.repository.GuestPassRepository guestPassRepository;
+        private final com.forkmyfolio.repository.UserAnalyticsConfigRepository userAnalyticsConfigRepository;
+        private final com.forkmyfolio.repository.AnnouncementRepository announcementRepository;
+        private final com.forkmyfolio.repository.VisitorStatsRepository visitorStatsRepository;
+
+        @Override
+        @Transactional(readOnly = true)
+        public List<com.forkmyfolio.model.Announcement> getAnnouncementsForBackup() {
+                // Audit hill climb (§27): announcements ride in system backups so
+                // a system restore no longer silently destroys them. Sender is
+                // touched inside the tx so DTO mapping outside it is safe.
+                List<com.forkmyfolio.model.Announcement> announcements = announcementRepository.findAll();
+                announcements.forEach(a -> {
+                        if (a.getSender() != null) {
+                                a.getSender().getEmail();
+                                a.getSender().getUuid();
+                        }
+                });
+                return announcements;
+        }
+
+        @Override
+        @Transactional(readOnly = true)
+        public List<com.forkmyfolio.model.VisitorStats> getVisitorStatsForBackup() {
+                // Audit hill climb (§27): visitor counters ride in system backups.
+                return visitorStatsRepository.findAll();
+        }
 
         @Override
         @Transactional(readOnly = true)
@@ -71,6 +101,20 @@ public class BackupServiceImpl implements BackupService {
                                 .additionalProjects(user.getAdditionalProjects() == null
                                                 ? new ArrayList<>()
                                                 : new ArrayList<>(user.getAdditionalProjects()))
+                                // Audit hill climb (§27): job applications (+notes),
+                                // inbox messages, guest passes, analytics config.
+                                // Loaded via repositories so a detached/minimal
+                                // caller entity still backs up the real rows.
+                                .jobApplications(jobApplicationRepository.findByOwner(user).stream()
+                                                .peek(app -> {
+                                                        if (app.getNotes() != null) {
+                                                                app.getNotes().size();
+                                                        }
+                                                })
+                                                .collect(java.util.stream.Collectors.toList()))
+                                .contactMessages(new ArrayList<>(contactMessageRepository.findByUserOrderByCreatedAtDesc(user)))
+                                .guestPasses(new ArrayList<>(guestPassRepository.findByOwner(user)))
+                                .userAnalyticsConfig(userAnalyticsConfigRepository.findByUserId(user.getId()).orElse(null))
                                 .build();
                 initializePortfolioBackup(backup);
                 return backup;

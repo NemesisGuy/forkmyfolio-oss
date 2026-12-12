@@ -33,4 +33,16 @@ public interface BackupService {
      */
     List<com.forkmyfolio.model.Skill> getSkillCatalog();
 
+    /**
+     * All platform announcements for embedding in a system backup
+     * (audit hill climb, KNOWN_ISSUES §27). Read receipts are not carried.
+     */
+    List<com.forkmyfolio.model.Announcement> getAnnouncementsForBackup();
+
+    /**
+     * All visitor-statistics counters for embedding in a system backup
+     * (audit hill climb, KNOWN_ISSUES §27).
+     */
+    List<com.forkmyfolio.model.VisitorStats> getVisitorStatsForBackup();
+
 }

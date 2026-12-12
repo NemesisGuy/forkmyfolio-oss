@@ -299,13 +299,18 @@ portfolio:
 - Backups are validated before restore (schema/version checks).
 - **Scope** — a backup carries the portfolio domains: profile, projects,
   additional projects, skills (user picks and, in system backups, the global
-  catalogue), experiences, testimonials, qualifications, effective settings
-  and presentation configuration. Password hashes are restored verbatim
-  (never re-encoded), so backup files are **plaintext JSON containing
-  credential material — handle them as secrets**. Job applications, contact
-  messages, guest passes, visitor statistics and analytics provider configs
-  are **not** part of a backup; a system restore wipes those domains and does
-  not recreate them, so take a database-level backup before a system restore.
+  catalogue), experiences, testimonials, qualifications, effective settings,
+  presentation configuration, **job applications (with notes), inbox contact
+  messages, guest passes and the per-user analytics configuration**; system
+  backups additionally carry **announcements and visitor-statistics
+  counters**. All blocks are additive: legacy backup files without them
+  restore cleanly and leave the corresponding current data untouched.
+  Deliberately **never** carried: refresh tokens (restore forces re-login)
+  and announcement read receipts (announcements reappear unread). Global
+  settings rows are not wiped by system restore and ride along untouched.
+  Password hashes are restored verbatim (never re-encoded) and guest-pass
+  tokens ride in plaintext, so backup files are **plaintext JSON containing
+  credential material — handle them as secrets**.
   Every destructive admin operation (system download, system restore,
   single-user restore, wipe) requires password re-verification (backup
   token); there is no admin-role-only path around it.
@@ -348,9 +353,13 @@ portfolio:
   keyed by user UUID, evicted on every mutation including backup restore).
   Keeping owner reads in shared Redis DTO form means any number of backend
   replicas behind one Redis/DB cluster serve consistent data — no
-  per-instance cache state. (`docker-compose.example.yml` sets
-  `SPRING_JPA_HIBERNATE_DDL_AUTO=update`, overriding the image's Flyway-only
-  `none` default.)
+  per-instance cache state. Flyway is the **only** schema writer
+  (`SPRING_JPA_HIBERNATE_DDL_AUTO=none` in the image default, the example
+  stack and `.env.example` — aligned after the 2026-12-11 audit found the
+  example/stacks overriding it to `update`, which lets Hibernate drift the
+  schema away from migrations). Flyway checksum validation stays off
+  (accepted trade-off for pre-`.gitattributes` line-ending history; never
+  edit an applied migration).
 - **Two frontends and a proxy** — Vue 3 admin SPA and Nuxt 4 SSR public site,
   both behind a single nginx reverse proxy (same-host or detached mode,
   configuration validated at container start).

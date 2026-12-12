@@ -46,6 +46,13 @@ public class RestoreServiceImpl implements RestoreService {
     private final AdditionalProjectRepository additionalProjectRepository;
     private final SkillRepository skillRepository;
     private final com.forkmyfolio.repository.ContactMessageRepository contactMessageRepository;
+    // Audit hill climb (§27): extended backup domains
+    private final com.forkmyfolio.repository.JobApplicationRepository jobApplicationRepository;
+    private final com.forkmyfolio.repository.JobApplicationNoteRepository jobApplicationNoteRepository;
+    private final com.forkmyfolio.repository.GuestPassRepository guestPassRepository;
+    private final com.forkmyfolio.repository.UserAnalyticsConfigRepository userAnalyticsConfigRepository;
+    private final com.forkmyfolio.repository.AnnouncementRepository announcementRepository;
+    private final com.forkmyfolio.repository.VisitorStatsRepository visitorStatsRepository;
     private final com.forkmyfolio.service.PresentationConfigService presentationConfigService;
     private final CacheManager cacheManager;
 
@@ -76,6 +83,16 @@ public class RestoreServiceImpl implements RestoreService {
     @Transactional
     public void restoreSystemFromBackup(List<com.forkmyfolio.model.UserFullBackup> systemBackupData,
                                         List<com.forkmyfolio.model.Skill> catalogSkills) {
+        // Legacy entry point: no announcement/visitor-stat blocks carried.
+        restoreSystemFromBackup(systemBackupData, catalogSkills, null, null);
+    }
+
+    @Override
+    @Transactional
+    public void restoreSystemFromBackup(List<com.forkmyfolio.model.UserFullBackup> systemBackupData,
+                                        List<com.forkmyfolio.model.Skill> catalogSkills,
+                                        List<com.forkmyfolio.model.Announcement> announcements,
+                                        List<com.forkmyfolio.model.VisitorStats> visitorStats) {
         log.warn("Initiating SYSTEM-WIDE restore. This is a destructive operation.");
         wipeAllData(); // Start from a clean slate
 
@@ -132,7 +149,45 @@ public class RestoreServiceImpl implements RestoreService {
             // Restore the portfolio data for this user
             performRestore(restoredUser, portfolioFromBackup);
         }
+
+        // Audit hill climb (§27): platform-global domains. Legacy files carry
+        // neither block (null) — tables stay wiped/empty exactly as before.
+        // Read receipts deliberately not restored (announcements reappear unread).
+        if (announcements != null) {
+            announcements.stream().filter(Objects::nonNull).forEach(announcement -> {
+                announcement.setId(null);
+                announcement.setSender(resolveAnnouncementSender(announcement.getSender()));
+            });
+            announcementRepository.saveAll(announcements.stream().filter(Objects::nonNull).collect(Collectors.toList()));
+            log.info("Restored {} announcement(s) from system backup.", announcements.size());
+        }
+        if (visitorStats != null) {
+            visitorStats.stream().filter(Objects::nonNull).forEach(stats -> stats.setId(null));
+            visitorStatsRepository.saveAll(visitorStats.stream().filter(Objects::nonNull).collect(Collectors.toList()));
+            log.info("Restored {} visitor-stat counter(s) from system backup.", visitorStats.size());
+        }
         log.info("System-wide restore completed.");
+    }
+
+    /**
+     * Re-attaches an announcement sender (carried as a uuid/email stub by the
+     * backup mapper) to the managed user recreated during system restore.
+     * Unknown senders degrade to a null sender rather than failing the restore.
+     */
+    private User resolveAnnouncementSender(User stub) {
+        if (stub == null) {
+            return null;
+        }
+        if (stub.getUuid() != null) {
+            Optional<User> byUuid = userRepository.findByUuid(stub.getUuid());
+            if (byUuid.isPresent()) {
+                return byUuid.get();
+            }
+        }
+        if (stub.getEmail() != null) {
+            return userRepository.findByEmail(stub.getEmail()).orElse(null);
+        }
+        return null;
     }
 
     /**
@@ -461,6 +516,74 @@ public class RestoreServiceImpl implements RestoreService {
         // backups (null block) restore cleanly and leave current config alone.
         if (backupData.getPresentation() != null && presentationConfigService != null) {
             presentationConfigService.restorePresentation(user, backupData.getPresentation());
+        }
+
+        // Audit hill climb (§27): extended per-user domains. Additive
+        // semantics like presentation/additionalProjects — a null block
+        // (legacy backup) leaves the user's current rows untouched; a present
+        // block fully replaces them (flush deletes before re-inserting UUIDs).
+        if (backupData.getJobApplications() != null) {
+            List<JobApplication> existingApps = jobApplicationRepository.findByOwner(user);
+            existingApps.forEach(app -> {
+                if (app.getNotes() != null && !app.getNotes().isEmpty()) {
+                    jobApplicationNoteRepository.deleteAll(app.getNotes());
+                }
+            });
+            jobApplicationRepository.deleteAll(existingApps);
+            entityManager.flush();
+            List<JobApplication> incomingApps = backupData.getJobApplications().stream()
+                    .filter(Objects::nonNull)
+                    .peek(app -> {
+                        app.setId(null);
+                        app.setOwner(user);
+                        if (app.getNotes() != null) {
+                            app.getNotes().forEach(note -> {
+                                note.setId(null);
+                                note.setJobApplication(app);
+                            });
+                        }
+                    })
+                    .collect(Collectors.toList());
+            jobApplicationRepository.saveAll(incomingApps);
+            log.info("Restored {} job application(s) for user {}", incomingApps.size(), user.getEmail());
+        }
+
+        if (backupData.getContactMessages() != null) {
+            contactMessageRepository.deleteByUser(user);
+            entityManager.flush();
+            List<ContactMessage> incomingMessages = backupData.getContactMessages().stream()
+                    .filter(Objects::nonNull)
+                    .peek(msg -> {
+                        msg.setId(null);
+                        msg.setUser(user);
+                    })
+                    .collect(Collectors.toList());
+            contactMessageRepository.saveAll(incomingMessages);
+            log.info("Restored {} contact message(s) for user {}", incomingMessages.size(), user.getEmail());
+        }
+
+        if (backupData.getGuestPasses() != null) {
+            guestPassRepository.deleteByOwner(user);
+            entityManager.flush();
+            List<GuestPass> incomingPasses = backupData.getGuestPasses().stream()
+                    .filter(Objects::nonNull)
+                    .peek(pass -> {
+                        pass.setId(null);
+                        pass.setOwner(user);
+                    })
+                    .collect(Collectors.toList());
+            guestPassRepository.saveAll(incomingPasses);
+            log.info("Restored {} guest pass(es) for user {}", incomingPasses.size(), user.getEmail());
+        }
+
+        if (backupData.getUserAnalyticsConfig() != null) {
+            userAnalyticsConfigRepository.deleteByUserId(user.getId());
+            entityManager.flush();
+            UserAnalyticsConfig incomingConfig = backupData.getUserAnalyticsConfig();
+            incomingConfig.setId(null);
+            incomingConfig.setUser(user);
+            userAnalyticsConfigRepository.save(incomingConfig);
+            log.info("Restored analytics configuration for user {}", user.getEmail());
         }
 
         // A restore replaces projects/skills/settings directly in the DB,

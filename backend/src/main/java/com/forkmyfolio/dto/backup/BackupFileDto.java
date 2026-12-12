@@ -30,9 +30,31 @@ public class BackupFileDto<T> {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private List<SkillBackupDto> skills;
 
+    /**
+     * Optional platform announcements (system backups only, audit hill climb
+     * KNOWN_ISSUES §27). Null in legacy files and per-user backups — omitted
+     * from JSON when null so existing formats stay byte-identical.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private List<AnnouncementBackupDto> announcements;
+
+    /**
+     * Optional visitor-statistics counters (system backups only, audit hill
+     * climb KNOWN_ISSUES §27). Same legacy semantics as {@link #announcements}.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private List<VisitorStatsBackupDto> visitorStats;
+
     /** Legacy two-field constructor (meta + data) used by per-user backups. */
     public BackupFileDto(BackupMetaDto meta, T data) {
         this.meta = meta;
         this.data = data;
+    }
+
+    /** Three-field constructor (meta + data + catalogue) used by system backups. */
+    public BackupFileDto(BackupMetaDto meta, T data, List<SkillBackupDto> skills) {
+        this.meta = meta;
+        this.data = data;
+        this.skills = skills;
     }
 }

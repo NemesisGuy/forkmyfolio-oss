@@ -50,6 +50,20 @@ class RestoreServiceImplTest {
         @Mock
         private com.forkmyfolio.repository.AdditionalProjectRepository additionalProjectRepository;
 
+        // Audit hill climb (§27): extended-domain repositories
+        @Mock
+        private com.forkmyfolio.repository.JobApplicationRepository jobApplicationRepository;
+        @Mock
+        private com.forkmyfolio.repository.JobApplicationNoteRepository jobApplicationNoteRepository;
+        @Mock
+        private com.forkmyfolio.repository.GuestPassRepository guestPassRepository;
+        @Mock
+        private com.forkmyfolio.repository.UserAnalyticsConfigRepository userAnalyticsConfigRepository;
+        @Mock
+        private com.forkmyfolio.repository.AnnouncementRepository announcementRepository;
+        @Mock
+        private com.forkmyfolio.repository.VisitorStatsRepository visitorStatsRepository;
+
         @Spy
         @InjectMocks
         private RestoreServiceImpl restoreService;
@@ -92,6 +106,48 @@ class RestoreServiceImplTest {
                 // restoreUserFromBackup reloads the managed user inside its
                 // transaction (detached-target fix, DEV UAT 2026-12-11).
                 lenient().when(userRepository.findById(1L)).thenReturn(Optional.of(testUser));
+        }
+
+        @Test
+        void restoreUserFromBackup_extendedBlocks_replaceExistingRows() {
+                // Audit hill climb (§27): present blocks fully replace existing
+                // rows (notes deleted first, then apps; flush before re-insert).
+                JobApplication existingApp = new JobApplication();
+                JobApplicationNote existingNote = new JobApplicationNote();
+                existingApp.setNotes(new ArrayList<>(List.of(existingNote)));
+                when(jobApplicationRepository.findByOwner(testUser))
+                                .thenReturn(List.of(existingApp));
+
+                JobApplication incomingApp = new JobApplication();
+                incomingApp.setJobTitle("Restored Role");
+                JobApplicationNote incomingNote = new JobApplicationNote();
+                incomingNote.setContent("Interview scheduled");
+                incomingApp.setNotes(new ArrayList<>(List.of(incomingNote)));
+                backupDomain.setJobApplications(List.of(incomingApp));
+
+                GuestPass incomingPass = new GuestPass();
+                incomingPass.setLabel("Recruiter pass");
+                backupDomain.setGuestPasses(List.of(incomingPass));
+
+                when(skillRepository.findAll()).thenReturn(Collections.emptyList());
+                when(skillRepository.save(any(Skill.class)))
+                                .thenAnswer(invocation -> invocation.getArgument(0));
+
+                restoreService.restoreUserFromBackup(testUser, backupDomain);
+
+                verify(jobApplicationNoteRepository).deleteAll(existingApp.getNotes());
+                verify(jobApplicationRepository).deleteAll(List.of(existingApp));
+                org.mockito.ArgumentCaptor<List<JobApplication>> captor =
+                                org.mockito.ArgumentCaptor.forClass(List.class);
+                verify(jobApplicationRepository).saveAll(captor.capture());
+                assertThat(captor.getValue()).hasSize(1);
+                assertThat(captor.getValue().get(0).getJobTitle()).isEqualTo("Restored Role");
+                assertThat(captor.getValue().get(0).getOwner()).isSameAs(testUser);
+                assertThat(captor.getValue().get(0).getNotes().get(0).getJobApplication())
+                                .isSameAs(captor.getValue().get(0));
+
+                verify(guestPassRepository).deleteByOwner(testUser);
+                verify(guestPassRepository).saveAll(List.of(incomingPass));
         }
 
         @Test

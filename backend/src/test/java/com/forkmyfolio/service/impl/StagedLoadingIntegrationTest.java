@@ -41,6 +41,15 @@ public class StagedLoadingIntegrationTest extends AbstractMySqlIntegrationTest {
         // Clear existing test data to avoid unique constraint violations.
         // Real MySQL enforces every FK from the real migrations, so FK
         // checks are suspended briefly (disposable container, test data).
+        // Child tables first via immediate native deletes: Hibernate batches
+        // user deletes past the re-enable in the finally block (§27).
+        jdbcTemplate.execute("DELETE FROM job_application_notes");
+        jdbcTemplate.execute("DELETE FROM job_applications");
+        jdbcTemplate.execute("DELETE FROM contact_messages");
+        jdbcTemplate.execute("DELETE FROM guest_passes");
+        jdbcTemplate.execute("DELETE FROM user_analytics_config");
+        jdbcTemplate.execute("DELETE FROM announcement_reads");
+        jdbcTemplate.execute("DELETE FROM announcements");
         jdbcTemplate.execute("SET FOREIGN_KEY_CHECKS=0");
         try {
             userRepository.deleteAll();

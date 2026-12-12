@@ -45,6 +45,30 @@ public class BackupRestoreIntegrationTest extends AbstractMySqlIntegrationTest {
         @Autowired
         private SkillRepository skillRepository;
 
+        @Autowired
+        private com.forkmyfolio.repository.JobApplicationRepository jobApplicationRepository;
+
+        @Autowired
+        private com.forkmyfolio.repository.JobApplicationNoteRepository jobApplicationNoteRepository;
+
+        @Autowired
+        private com.forkmyfolio.repository.ContactMessageRepository contactMessageRepository;
+
+        @Autowired
+        private com.forkmyfolio.repository.GuestPassRepository guestPassRepository;
+
+        @Autowired
+        private com.forkmyfolio.repository.UserAnalyticsConfigRepository userAnalyticsConfigRepository;
+
+        @Autowired
+        private com.forkmyfolio.repository.AnnouncementRepository announcementRepository;
+
+        @Autowired
+        private com.forkmyfolio.repository.VisitorStatsRepository visitorStatsRepository;
+
+        @Autowired
+        private com.forkmyfolio.repository.UserRepository userRepository;
+
         @BeforeEach
         void seedUserWithContent() throws Exception {
                 String suffix = runSuffix();
@@ -456,5 +480,187 @@ public class BackupRestoreIntegrationTest extends AbstractMySqlIntegrationTest {
 
         private Skill findSkillByName(String name) {
                 return skillRepository.findByName(name).orElse(null);
+        }
+
+        /**
+         * Audit hill climb (§27): job applications (+notes), inbox messages,
+         * guest passes and the analytics config now ride in user backups and
+         * survive the round trip — previously a system restore wiped them
+         * while no backup carried them.
+         */
+        @Test
+        void restore_roundTrip_preservesExtendedDomains() throws Exception {
+                String suffix = runSuffix();
+                User owner = userRepository.findByEmail(email).orElseThrow();
+
+                com.forkmyfolio.model.JobApplication app = new com.forkmyfolio.model.JobApplication();
+                app.setOwner(owner);
+                app.setJobTitle("Extended Probe Role " + suffix);
+                app.setCompanyName("Probe Corp");
+                app.setStatus(com.forkmyfolio.model.enums.ApplicationStatus.APPLIED);
+                com.forkmyfolio.model.JobApplicationNote note = new com.forkmyfolio.model.JobApplicationNote();
+                note.setContent("Interview booked");
+                note.setJobApplication(app);
+                app.getNotes().add(note);
+                app = jobApplicationRepository.save(app);
+                java.util.UUID appUuid = app.getUuid();
+                java.util.UUID noteUuid = app.getNotes().get(0).getUuid();
+
+                com.forkmyfolio.model.ContactMessage message = new com.forkmyfolio.model.ContactMessage();
+                message.setUser(owner);
+                message.setName("Probe Visitor");
+                message.setEmail("visitor-" + suffix + "@example.com");
+                message.setMessage("Hello from the extended-domains probe");
+                message.setPriority(com.forkmyfolio.model.enums.MessagePriority.HIGH);
+                message = contactMessageRepository.save(message);
+                java.util.UUID messageUuid = message.getUuid();
+
+                com.forkmyfolio.model.GuestPass pass = new com.forkmyfolio.model.GuestPass();
+                pass.setOwner(owner);
+                pass.setToken("probe-token-" + suffix);
+                pass.setLabel("Recruiter pass");
+                pass.setExpiresAt(Instant.now().plusSeconds(86400));
+                pass = guestPassRepository.save(pass);
+                java.util.UUID passUuid = pass.getUuid();
+
+                com.forkmyfolio.model.UserAnalyticsConfig config = new com.forkmyfolio.model.UserAnalyticsConfig();
+                config.setUser(owner);
+                config.setMode(com.forkmyfolio.model.enums.AnalyticsOwnerMode.OWN);
+                config.setProvider(com.forkmyfolio.model.enums.AnalyticsProviderType.UMAMI);
+                config.setUmamiWebsiteId("probe-site-" + suffix);
+                config.setUmamiApiKeyLast4("1234");
+                config = userAnalyticsConfigRepository.save(config);
+                java.util.UUID configUuid = config.getUuid();
+
+                // Download backup: extended blocks must be present.
+                String backupToken = obtainBackupToken();
+                MvcResult download = mockMvc.perform(get("/api/v1/me/backup")
+                                .header("Authorization", "Bearer " + jwt)
+                                .header("X-Backup-Token", backupToken))
+                                .andExpect(status().isOk())
+                                .andReturn();
+                byte[] backupJson = download.getResponse().getContentAsByteArray();
+                JsonNode data = objectMapper.readTree(backupJson).path("data");
+                assertThat(data.path("jobApplications").isArray()).isTrue();
+                assertThat(data.path("jobApplications").get(0).path("uuid").asText()).isEqualTo(appUuid.toString());
+                assertThat(data.path("jobApplications").get(0).path("notes").get(0).path("uuid").asText())
+                                .isEqualTo(noteUuid.toString());
+                assertThat(data.path("contactMessages").get(0).path("uuid").asText()).isEqualTo(messageUuid.toString());
+                assertThat(data.path("guestPasses").get(0).path("uuid").asText()).isEqualTo(passUuid.toString());
+                assertThat(data.path("userAnalyticsConfig").path("uuid").asText()).isEqualTo(configUuid.toString());
+
+                // Destroy the live extended rows, then restore.
+                // (findAll + deleteAll: derived delete queries need an ambient
+                // transaction, which this deliberately non-transactional test
+                // does not have — SimpleJpaRepository.deleteAll is transactional.)
+                jobApplicationRepository.deleteAll(jobApplicationRepository.findByOwner(owner));
+                contactMessageRepository.deleteAll(contactMessageRepository.findByUserOrderByCreatedAtDesc(owner));
+                guestPassRepository.deleteAll(guestPassRepository.findByOwner(owner));
+                userAnalyticsConfigRepository.findByUserId(owner.getId())
+                                .ifPresent(userAnalyticsConfigRepository::delete);
+                assertThat(jobApplicationRepository.findByOwner(owner)).isEmpty();
+
+                MockMultipartFile file = new MockMultipartFile(
+                                "file", "forkmyfolio-backup.json", "application/json", backupJson);
+                mockMvc.perform(multipart("/api/v1/me/backup/restore").file(file)
+                                .header("Authorization", "Bearer " + jwt)
+                                .header("X-Backup-Token", backupToken))
+                                .andExpect(status().isNoContent());
+
+                // Everything is back, identities preserved.
+                var restoredApps = jobApplicationRepository.findByOwner(owner);
+                assertThat(restoredApps).hasSize(1);
+                assertThat(restoredApps.get(0).getUuid()).isEqualTo(appUuid);
+                var restoredNotes = jobApplicationNoteRepository
+                                .findByJobApplicationOrderByCreatedAtDesc(restoredApps.get(0));
+                assertThat(restoredNotes).hasSize(1);
+                assertThat(restoredNotes.get(0).getUuid()).isEqualTo(noteUuid);
+                assertThat(contactMessageRepository.findByUserOrderByCreatedAtDesc(owner)).hasSize(1);
+                assertThat(contactMessageRepository.findByUserOrderByCreatedAtDesc(owner).get(0).getUuid())
+                                .isEqualTo(messageUuid);
+                assertThat(guestPassRepository.findByOwner(owner)).hasSize(1);
+                assertThat(guestPassRepository.findByOwner(owner).get(0).getUuid()).isEqualTo(passUuid);
+                assertThat(guestPassRepository.findByOwner(owner).get(0).getToken()).isEqualTo("probe-token-" + suffix);
+                var restoredConfig = userAnalyticsConfigRepository.findByUserId(owner.getId());
+                assertThat(restoredConfig).isPresent();
+                assertThat(restoredConfig.get().getUuid()).isEqualTo(configUuid);
+                assertThat(restoredConfig.get().getUmamiWebsiteId()).isEqualTo("probe-site-" + suffix);
+
+                // Shared-container hygiene: remove the extended rows we seeded so
+                // later classes' user-deletion cleanups don't hit FK violations
+                // on job_applications (§27 follow-up to the first full-suite run).
+                jobApplicationRepository.deleteAll(jobApplicationRepository.findByOwner(owner));
+                contactMessageRepository.deleteAll(contactMessageRepository.findByUserOrderByCreatedAtDesc(owner));
+                guestPassRepository.deleteAll(guestPassRepository.findByOwner(owner));
+                userAnalyticsConfigRepository.findByUserId(owner.getId())
+                                .ifPresent(userAnalyticsConfigRepository::delete);
+        }
+
+        /**
+         * Audit hill climb (§27): announcements and visitor counters ride in
+         * SYSTEM backups (previously wiped and lost). Legacy files without
+         * the blocks still restore (covered by the catalogue test above).
+         */
+        @Test
+        void systemBackup_roundTrip_preservesAnnouncementsAndVisitorStats() throws Exception {
+                String suffix = runSuffix();
+                String adminEmail = "backup-globals-admin-" + suffix + "@example.com";
+                seedUser(adminEmail, "backup-globals-admin-" + suffix, true, Role.ADMIN);
+                User admin = userRepository.findByEmail(adminEmail).orElseThrow();
+                String adminJwt = realLogin(adminEmail, PASSWORD);
+
+                com.forkmyfolio.model.Announcement announcement = new com.forkmyfolio.model.Announcement();
+                announcement.setTitle("Globals Probe " + suffix);
+                announcement.setMessage("Announcement fidelity probe");
+                announcement.setSender(admin);
+                announcement = announcementRepository.save(announcement);
+                java.util.UUID announcementUuid = announcement.getUuid();
+
+                com.forkmyfolio.model.VisitorStats stats = new com.forkmyfolio.model.VisitorStats();
+                stats.setType(com.forkmyfolio.model.enums.VisitorStatType.PORTFOLIO_VIEW);
+                stats.setRefId("globals-probe-" + suffix);
+                stats.setCount(4242L);
+                visitorStatsRepository.save(stats);
+
+                String backupToken = obtainBackupToken(adminJwt, PASSWORD);
+                MvcResult download = mockMvc.perform(get("/api/v1/admin/backup")
+                                .header("Authorization", "Bearer " + adminJwt)
+                                .header("X-Backup-Token", backupToken))
+                                .andExpect(status().isOk())
+                                .andReturn();
+                byte[] fullBackupBytes = download.getResponse().getContentAsByteArray();
+                JsonNode backupFile = objectMapper.readTree(fullBackupBytes);
+                assertThat(backupFile.path("announcements").isArray()).isTrue();
+                assertThat(backupFile.path("visitorStats").isArray()).isTrue();
+                boolean announcementFound = false;
+                for (var node : backupFile.path("announcements")) {
+                        if (announcementUuid.toString().equals(node.path("uuid").asText())) {
+                                announcementFound = true;
+                                assertThat(node.path("senderEmail").asText()).isEqualTo(adminEmail);
+                        }
+                }
+                assertThat(announcementFound).as("the announcement must ride in the system backup").isTrue();
+
+                // Self-healing full restore, then verify globals are back.
+                String adminJwt2 = realLogin(adminEmail, PASSWORD);
+                restoreSystemAsAdmin(adminJwt2, fullBackupBytes);
+
+                var restoredAnnouncement = announcementRepository.findByUuid(announcementUuid);
+                assertThat(restoredAnnouncement).as("the announcement must survive system restore").isPresent();
+                assertThat(restoredAnnouncement.get().getTitle()).isEqualTo("Globals Probe " + suffix);
+                assertThat(restoredAnnouncement.get().getSender()).isNotNull();
+                // Sender is a lazy proxy outside a session: compare by id only.
+                assertThat(restoredAnnouncement.get().getSender().getId())
+                                .isEqualTo(userRepository.findByEmail(adminEmail).orElseThrow().getId());
+
+                var restoredStats = visitorStatsRepository.findByTypeAndRefId(
+                                com.forkmyfolio.model.enums.VisitorStatType.PORTFOLIO_VIEW,
+                                "globals-probe-" + suffix);
+                assertThat(restoredStats).as("visitor counters must survive system restore").isPresent();
+                assertThat(restoredStats.get().getCount()).isEqualTo(4242L);
+
+                // Shared-container hygiene (see extended-domains test above).
+                announcementRepository.delete(restoredAnnouncement.get());
+                visitorStatsRepository.delete(restoredStats.get());
         }
 }

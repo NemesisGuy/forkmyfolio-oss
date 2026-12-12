@@ -1,5 +1,6 @@
 package com.forkmyfolio.mapper;
 
+import com.forkmyfolio.dto.backup.*;
 import com.forkmyfolio.dto.backup.BackupMetaDto;
 import com.forkmyfolio.dto.backup.SkillBackupDto;
 import com.forkmyfolio.dto.backup.UserBackupDto;
@@ -100,6 +101,30 @@ public class BackupMapper {
                     .filter(Objects::nonNull)
                     .map(apDto -> additionalProjectMapper.toEntityFromDto(apDto, user))
                     .collect(Collectors.toList()));
+        }
+
+        // Audit hill climb (§27): extended domains. Null (legacy/absent) is
+        // preserved as null so restore leaves current rows untouched.
+        if (dto.getJobApplications() != null) {
+            domain.setJobApplications(dto.getJobApplications().stream()
+                    .filter(Objects::nonNull)
+                    .map(jDto -> toJobApplicationDomain(jDto, user))
+                    .collect(Collectors.toList()));
+        }
+        if (dto.getContactMessages() != null) {
+            domain.setContactMessages(dto.getContactMessages().stream()
+                    .filter(Objects::nonNull)
+                    .map(cDto -> toContactMessageDomain(cDto, user))
+                    .collect(Collectors.toList()));
+        }
+        if (dto.getGuestPasses() != null) {
+            domain.setGuestPasses(dto.getGuestPasses().stream()
+                    .filter(Objects::nonNull)
+                    .map(gDto -> toGuestPassDomain(gDto, user))
+                    .collect(Collectors.toList()));
+        }
+        if (dto.getUserAnalyticsConfig() != null) {
+            domain.setUserAnalyticsConfig(toUserAnalyticsConfigDomain(dto.getUserAnalyticsConfig(), user));
         }
 
         return domain;
@@ -230,6 +255,29 @@ public class BackupMapper {
                     .filter(Objects::nonNull)
                     .map(additionalProjectMapper::toDto)
                     .collect(Collectors.toList()));
+        }
+
+        // Audit hill climb (§27): extended domains (null stays absent).
+        if (domain.getJobApplications() != null) {
+            dto.setJobApplications(domain.getJobApplications().stream()
+                    .filter(Objects::nonNull)
+                    .map(this::toJobApplicationBackupDto)
+                    .collect(Collectors.toList()));
+        }
+        if (domain.getContactMessages() != null) {
+            dto.setContactMessages(domain.getContactMessages().stream()
+                    .filter(Objects::nonNull)
+                    .map(this::toContactMessageBackupDto)
+                    .collect(Collectors.toList()));
+        }
+        if (domain.getGuestPasses() != null) {
+            dto.setGuestPasses(domain.getGuestPasses().stream()
+                    .filter(Objects::nonNull)
+                    .map(this::toGuestPassBackupDto)
+                    .collect(Collectors.toList()));
+        }
+        if (domain.getUserAnalyticsConfig() != null) {
+            dto.setUserAnalyticsConfig(toUserAnalyticsConfigBackupDto(domain.getUserAnalyticsConfig()));
         }
 
         return dto;
@@ -394,5 +442,270 @@ public class BackupMapper {
             return Collections.emptyList();
         }
         return dtos.stream().filter(Objects::nonNull).map(this::toSkillDomain).collect(Collectors.toList());
+    }
+
+    // ------------------------------------------------------------------
+    // Extended domains (audit hill climb, KNOWN_ISSUES §27)
+    // ------------------------------------------------------------------
+
+    public JobApplicationBackupDto toJobApplicationBackupDto(JobApplication app) {
+        if (app == null) {
+            return null;
+        }
+        List<JobApplicationNoteBackupDto> notes = app.getNotes() == null
+                ? null
+                : app.getNotes().stream().filter(Objects::nonNull)
+                        .map(n -> JobApplicationNoteBackupDto.builder()
+                                .uuid(n.getUuid()).content(n.getContent()).createdAt(n.getCreatedAt()).build())
+                        .collect(Collectors.toList());
+        return JobApplicationBackupDto.builder()
+                .uuid(app.getUuid()).jobTitle(app.getJobTitle()).companyName(app.getCompanyName())
+                .jobLocation(app.getJobLocation()).jobType(app.getJobType())
+                .applicationUrl(app.getApplicationUrl()).resumeVersion(app.getResumeVersion())
+                .jobDescription(app.getJobDescription()).workArrangement(app.getWorkArrangement())
+                .discoveredAt(app.getDiscoveredAt()).deadlineAt(app.getDeadlineAt())
+                .followUpAt(app.getFollowUpAt()).interviewAt(app.getInterviewAt())
+                .assessmentAt(app.getAssessmentAt()).recruiterName(app.getRecruiterName())
+                .recruiterEmail(app.getRecruiterEmail()).contactDetails(app.getContactDetails())
+                .salaryRange(app.getSalaryRange()).salaryCurrency(app.getSalaryCurrency())
+                .salaryPeriod(app.getSalaryPeriod()).status(app.getStatus())
+                .statusUpdatedAt(app.getStatusUpdatedAt()).appliedAt(app.getAppliedAt())
+                .visible(app.isVisible()).createdAt(app.getCreatedAt()).updatedAt(app.getUpdatedAt())
+                .notes(notes)
+                .build();
+    }
+
+    public JobApplication toJobApplicationDomain(JobApplicationBackupDto dto, User user) {
+        if (dto == null) {
+            return null;
+        }
+        JobApplication app = new JobApplication();
+        app.setUuid(dto.getUuid());
+        app.setOwner(user);
+        app.setJobTitle(dto.getJobTitle());
+        app.setCompanyName(dto.getCompanyName());
+        app.setJobLocation(dto.getJobLocation());
+        app.setJobType(dto.getJobType());
+        app.setApplicationUrl(dto.getApplicationUrl());
+        app.setResumeVersion(dto.getResumeVersion());
+        app.setJobDescription(dto.getJobDescription());
+        app.setWorkArrangement(dto.getWorkArrangement());
+        app.setDiscoveredAt(dto.getDiscoveredAt());
+        app.setDeadlineAt(dto.getDeadlineAt());
+        app.setFollowUpAt(dto.getFollowUpAt());
+        app.setInterviewAt(dto.getInterviewAt());
+        app.setAssessmentAt(dto.getAssessmentAt());
+        app.setRecruiterName(dto.getRecruiterName());
+        app.setRecruiterEmail(dto.getRecruiterEmail());
+        app.setContactDetails(dto.getContactDetails());
+        app.setSalaryRange(dto.getSalaryRange());
+        app.setSalaryCurrency(dto.getSalaryCurrency());
+        app.setSalaryPeriod(dto.getSalaryPeriod());
+        app.setStatus(dto.getStatus());
+        app.setStatusUpdatedAt(dto.getStatusUpdatedAt());
+        app.setAppliedAt(dto.getAppliedAt());
+        app.setVisible(dto.isVisible());
+        if (dto.getNotes() != null) {
+            app.setNotes(dto.getNotes().stream().filter(Objects::nonNull).map(nDto -> {
+                JobApplicationNote note = new JobApplicationNote();
+                note.setUuid(nDto.getUuid());
+                note.setContent(nDto.getContent());
+                note.setCreatedAt(nDto.getCreatedAt());
+                note.setJobApplication(app);
+                return note;
+            }).collect(Collectors.toList()));
+        }
+        return app;
+    }
+
+    public ContactMessageBackupDto toContactMessageBackupDto(ContactMessage msg) {
+        if (msg == null) {
+            return null;
+        }
+        return ContactMessageBackupDto.builder()
+                .uuid(msg.getUuid()).name(msg.getName()).email(msg.getEmail()).message(msg.getMessage())
+                .createdAt(msg.getCreatedAt()).read(msg.isRead()).priority(msg.getPriority())
+                .replied(msg.isReplied()).archived(msg.isArchived())
+                .build();
+    }
+
+    public ContactMessage toContactMessageDomain(ContactMessageBackupDto dto, User user) {
+        if (dto == null) {
+            return null;
+        }
+        ContactMessage msg = new ContactMessage();
+        msg.setUuid(dto.getUuid());
+        msg.setUser(user);
+        msg.setName(dto.getName());
+        msg.setEmail(dto.getEmail());
+        msg.setMessage(dto.getMessage());
+        msg.setCreatedAt(dto.getCreatedAt());
+        msg.setRead(dto.isRead());
+        if (dto.getPriority() != null) {
+            msg.setPriority(dto.getPriority());
+        }
+        msg.setReplied(dto.isReplied());
+        msg.setArchived(dto.isArchived());
+        return msg;
+    }
+
+    public GuestPassBackupDto toGuestPassBackupDto(GuestPass pass) {
+        if (pass == null) {
+            return null;
+        }
+        return GuestPassBackupDto.builder()
+                .uuid(pass.getUuid()).token(pass.getToken()).label(pass.getLabel())
+                .expiresAt(pass.getExpiresAt()).createdAt(pass.getCreatedAt()).updatedAt(pass.getUpdatedAt())
+                .build();
+    }
+
+    public GuestPass toGuestPassDomain(GuestPassBackupDto dto, User user) {
+        if (dto == null) {
+            return null;
+        }
+        GuestPass pass = new GuestPass();
+        pass.setUuid(dto.getUuid());
+        pass.setOwner(user);
+        pass.setToken(dto.getToken());
+        pass.setLabel(dto.getLabel());
+        pass.setExpiresAt(dto.getExpiresAt());
+        pass.setCreatedAt(dto.getCreatedAt());
+        pass.setUpdatedAt(dto.getUpdatedAt());
+        return pass;
+    }
+
+    public UserAnalyticsConfigBackupDto toUserAnalyticsConfigBackupDto(UserAnalyticsConfig cfg) {
+        if (cfg == null) {
+            return null;
+        }
+        return UserAnalyticsConfigBackupDto.builder()
+                .uuid(cfg.getUuid()).mode(cfg.getMode()).provider(cfg.getProvider())
+                .trackingEnabled(cfg.isTrackingEnabled()).reportingEnabled(cfg.isReportingEnabled())
+                .umamiBaseUrl(cfg.getUmamiBaseUrl()).umamiWebsiteName(cfg.getUmamiWebsiteName())
+                .umamiWebsiteId(cfg.getUmamiWebsiteId()).umamiScriptPath(cfg.getUmamiScriptPath())
+                .umamiRecorderPath(cfg.getUmamiRecorderPath()).ga4MeasurementId(cfg.getGa4MeasurementId())
+                .recorderEnabled(cfg.isRecorderEnabled())
+                .umamiApiKeyCipher(cfg.getUmamiApiKeyCipher()).umamiApiKeyLast4(cfg.getUmamiApiKeyLast4())
+                .createdAt(cfg.getCreatedAt()).updatedAt(cfg.getUpdatedAt())
+                .build();
+    }
+
+    public UserAnalyticsConfig toUserAnalyticsConfigDomain(UserAnalyticsConfigBackupDto dto, User user) {
+        if (dto == null) {
+            return null;
+        }
+        UserAnalyticsConfig cfg = new UserAnalyticsConfig();
+        cfg.setUuid(dto.getUuid());
+        cfg.setUser(user);
+        if (dto.getMode() != null) {
+            cfg.setMode(dto.getMode());
+        }
+        if (dto.getProvider() != null) {
+            cfg.setProvider(dto.getProvider());
+        }
+        cfg.setTrackingEnabled(dto.isTrackingEnabled());
+        cfg.setReportingEnabled(dto.isReportingEnabled());
+        cfg.setUmamiBaseUrl(dto.getUmamiBaseUrl());
+        cfg.setUmamiWebsiteName(dto.getUmamiWebsiteName());
+        cfg.setUmamiWebsiteId(dto.getUmamiWebsiteId());
+        if (dto.getUmamiScriptPath() != null) {
+            cfg.setUmamiScriptPath(dto.getUmamiScriptPath());
+        }
+        if (dto.getUmamiRecorderPath() != null) {
+            cfg.setUmamiRecorderPath(dto.getUmamiRecorderPath());
+        }
+        cfg.setGa4MeasurementId(dto.getGa4MeasurementId());
+        cfg.setRecorderEnabled(dto.isRecorderEnabled());
+        cfg.setUmamiApiKeyCipher(dto.getUmamiApiKeyCipher());
+        cfg.setUmamiApiKeyLast4(dto.getUmamiApiKeyLast4());
+        cfg.setCreatedAt(dto.getCreatedAt());
+        cfg.setUpdatedAt(dto.getUpdatedAt());
+        return cfg;
+    }
+
+    // ---- System globals (announcements, visitor stats) ----
+
+    public AnnouncementBackupDto toAnnouncementBackupDto(Announcement announcement) {
+        if (announcement == null) {
+            return null;
+        }
+        return AnnouncementBackupDto.builder()
+                .uuid(announcement.getUuid()).title(announcement.getTitle()).message(announcement.getMessage())
+                .targetRole(announcement.getTargetRole()).createdAt(announcement.getCreatedAt())
+                .senderUuid(announcement.getSender() == null ? null : announcement.getSender().getUuid())
+                .senderEmail(announcement.getSender() == null ? null : announcement.getSender().getEmail())
+                .build();
+    }
+
+    public List<AnnouncementBackupDto> toAnnouncementBackupDtoList(List<Announcement> announcements) {
+        if (announcements == null) {
+            return Collections.emptyList();
+        }
+        return announcements.stream().filter(Objects::nonNull).map(this::toAnnouncementBackupDto).collect(Collectors.toList());
+    }
+
+    /** Sender is re-attached by the restore service (users must exist first). */
+    public Announcement toAnnouncementDomain(AnnouncementBackupDto dto) {
+        if (dto == null) {
+            return null;
+        }
+        Announcement announcement = new Announcement();
+        announcement.setUuid(dto.getUuid());
+        announcement.setTitle(dto.getTitle());
+        announcement.setMessage(dto.getMessage());
+        announcement.setTargetRole(dto.getTargetRole());
+        announcement.setCreatedAt(dto.getCreatedAt());
+        // Sender rides as a uuid/email stub; the restore service re-attaches
+        // it to the managed user it recreates (users come first in a restore).
+        if (dto.getSenderUuid() != null || dto.getSenderEmail() != null) {
+            User senderStub = new User();
+            senderStub.setUuid(dto.getSenderUuid());
+            senderStub.setEmail(dto.getSenderEmail());
+            announcement.setSender(senderStub);
+        }
+        return announcement;
+    }
+
+    public List<Announcement> toAnnouncementDomainList(List<AnnouncementBackupDto> dtos) {
+        if (dtos == null) {
+            return null;
+        }
+        return dtos.stream().filter(Objects::nonNull).map(this::toAnnouncementDomain).collect(Collectors.toList());
+    }
+
+    public VisitorStatsBackupDto toVisitorStatsBackupDto(VisitorStats stats) {
+        if (stats == null) {
+            return null;
+        }
+        return VisitorStatsBackupDto.builder()
+                .type(stats.getType()).refId(stats.getRefId()).count(stats.getCount())
+                .updatedAt(stats.getUpdatedAt())
+                .build();
+    }
+
+    public List<VisitorStatsBackupDto> toVisitorStatsBackupDtoList(List<VisitorStats> all) {
+        if (all == null) {
+            return Collections.emptyList();
+        }
+        return all.stream().filter(Objects::nonNull).map(this::toVisitorStatsBackupDto).collect(Collectors.toList());
+    }
+
+    public VisitorStats toVisitorStatsDomain(VisitorStatsBackupDto dto) {
+        if (dto == null) {
+            return null;
+        }
+        VisitorStats stats = new VisitorStats();
+        stats.setType(dto.getType());
+        stats.setRefId(dto.getRefId());
+        stats.setCount(dto.getCount());
+        stats.setUpdatedAt(dto.getUpdatedAt());
+        return stats;
+    }
+
+    public List<VisitorStats> toVisitorStatsDomainList(List<VisitorStatsBackupDto> dtos) {
+        if (dtos == null) {
+            return null;
+        }
+        return dtos.stream().filter(Objects::nonNull).map(this::toVisitorStatsDomain).collect(Collectors.toList());
     }
 }

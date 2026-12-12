@@ -38,4 +38,14 @@ public class PortfolioBackup {
      * leaves the user's current rows untouched (additive, cf. presentation).
      */
     private List<AdditionalProject> additionalProjects;
+    /**
+     * Audit hill climb (§27): job applications with notes, inbox messages,
+     * guest passes and the analytics config were wiped by system restore but
+     * never carried in backups. All additive: null in legacy files means
+     * "leave current rows untouched" on restore.
+     */
+    private List<JobApplication> jobApplications;
+    private List<ContactMessage> contactMessages;
+    private List<GuestPass> guestPasses;
+    private UserAnalyticsConfig userAnalyticsConfig;
 }

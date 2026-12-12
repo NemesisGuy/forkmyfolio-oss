@@ -109,15 +109,16 @@ class AdminBackupControllerTest {
                                 .thenReturn(new com.forkmyfolio.model.BackupMetadata());
                 when(backupMapper.toDomainList(anyList())).thenReturn(Collections.emptyList());
                 doNothing().when(backupValidationService).validateBackup(any(), eq("system_backup"));
-                doNothing().when(restoreService).restoreSystemFromBackup(any(), any());
+                doNothing().when(restoreService).restoreSystemFromBackup(any(), any(), any(), any());
 
                 mockMvc.perform(multipart("/api/v1/admin/backup/restore/system").file(file)
                                 .header("X-Backup-Token", "test-backup-token"))
                                 .andExpect(status().isNoContent());
 
                 // Legacy file (no skills array): catalogue argument is empty,
-                // never null, and the restore still runs.
-                verify(restoreService, times(1)).restoreSystemFromBackup(anyList(), anyList());
+                // never null, and the restore still runs. Announcements/stats
+                // blocks are likewise absent (null) in legacy files (§27).
+                verify(restoreService, times(1)).restoreSystemFromBackup(anyList(), anyList(), anyList(), anyList());
         }
 
         @Test
@@ -145,14 +146,14 @@ class AdminBackupControllerTest {
                 when(backupMapper.toSkillDomainList(anyList()))
                                 .thenReturn(Collections.singletonList(mappedSkill));
                 doNothing().when(backupValidationService).validateBackup(any(), eq("system_backup"));
-                doNothing().when(restoreService).restoreSystemFromBackup(any(), any());
+                doNothing().when(restoreService).restoreSystemFromBackup(any(), any(), any(), any());
 
                 mockMvc.perform(multipart("/api/v1/admin/backup/restore/system").file(file)
                                 .header("X-Backup-Token", "test-backup-token"))
                                 .andExpect(status().isNoContent());
 
                 verify(restoreService, times(1)).restoreSystemFromBackup(anyList(),
-                                eq(Collections.singletonList(mappedSkill)));
+                                eq(Collections.singletonList(mappedSkill)), anyList(), anyList());
         }
 
         @Test

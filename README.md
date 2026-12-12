@@ -266,9 +266,10 @@ those credentials.
   false checksum mismatches caused by line-ending differences between
   development platforms and the container build; treat edits to
   already-applied migration files as forbidden, and prefer new migrations.
-  Note: `docker-compose.example.yml` sets `SPRING_JPA_HIBERNATE_DDL_AUTO=update`,
-  which **overrides** the image default (`none`) — set it to `none` (or
-  `validate`) in your own stack if you want Flyway to be the only schema writer.
+  Note: Flyway is the only schema writer - keep
+  `SPRING_JPA_HIBERNATE_DDL_AUTO=none` (the image default, and what the
+  example stack sets). `update` would let Hibernate alter tables behind
+  Flyway's back and drift the schema from the migrations.
 
 ## Backup and restore
 

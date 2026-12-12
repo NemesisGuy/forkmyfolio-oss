@@ -1,6 +1,11 @@
 package com.forkmyfolio.dto.response;
 
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.forkmyfolio.dto.backup.ContactMessageBackupDto;
+import com.forkmyfolio.dto.backup.GuestPassBackupDto;
+import com.forkmyfolio.dto.backup.JobApplicationBackupDto;
+import com.forkmyfolio.dto.backup.UserAnalyticsConfigBackupDto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -53,4 +58,25 @@ public class PortfolioBackupDto {
      */
     @Schema(description = "Optional additional projects. Absent in legacy backups.")
     private List<AdditionalProjectDto> additionalProjects;
+
+    /**
+     * Audit hill climb (KNOWN_ISSUES §27): job applications (with notes),
+     * inbox contact messages, guest passes and the analytics config.
+     * Absent (null) in legacy backups — restore leaves current rows untouched.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "Optional job applications with notes. Absent in legacy backups.")
+    private List<JobApplicationBackupDto> jobApplications;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "Optional contact messages. Absent in legacy backups.")
+    private List<ContactMessageBackupDto> contactMessages;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "Optional guest passes. Absent in legacy backups.")
+    private List<GuestPassBackupDto> guestPasses;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "Optional analytics configuration. Absent in legacy backups.")
+    private UserAnalyticsConfigBackupDto userAnalyticsConfig;
 }

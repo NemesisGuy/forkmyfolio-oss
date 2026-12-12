@@ -38,6 +38,18 @@ public interface RestoreService {
                                  List<com.forkmyfolio.model.Skill> catalogSkills);
 
     /**
+     * Full system restore including the platform-global domains carried by
+     * newer system backups (audit hill climb, KNOWN_ISSUES §27): announcements
+     * and visitor-statistics counters. Either list may be {@code null} for
+     * legacy files — those tables then stay wiped/empty exactly as before.
+     * Read receipts and refresh tokens are deliberately never carried.
+     */
+    void restoreSystemFromBackup(List<com.forkmyfolio.model.UserFullBackup> systemBackupData,
+                                 List<com.forkmyfolio.model.Skill> catalogSkills,
+                                 List<com.forkmyfolio.model.Announcement> announcements,
+                                 List<com.forkmyfolio.model.VisitorStats> visitorStats);
+
+    /**
      * Wipes all user and portfolio data from the database. This is a destructive
      * operation. (Admin only)
      */

@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.5] - 2026-12-12
+
+### ✨ Features
+
+- **Backups now carry the domains system restore used to wipe.**
+  Per-user backups gain additive blocks for **job applications (with
+  notes), inbox contact messages, guest passes and the analytics
+  configuration**; system backups additionally carry **announcements and
+  visitor-statistics counters**. Legacy files without the blocks restore
+  exactly as before (those domains simply stay as they were / wiped).
+  Refresh tokens remain deliberately excluded (restore forces re-login)
+  and announcement read receipts reset to unread. Backup files remain
+  plaintext JSON containing credential material (now including guest-pass
+  tokens) — handle them as secrets.
+
+### 🔧 Internal / configuration
+
+- **Flyway is the only schema writer again.** The example stack,
+  `.env.example` and the Portainer stacks no longer override
+  `SPRING_JPA_HIBERNATE_DDL_AUTO` to `update` (dual-writer drift risk
+  found in the 2026-12-11 audit); everything ships `none`. Verified:
+  full test suite and DEV stack boot clean on the Flyway-only schema.
+
 ## [1.4.8.4] - 2026-12-11
 
 ### 🐛 Fixes

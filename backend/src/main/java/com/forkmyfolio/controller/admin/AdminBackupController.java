@@ -114,6 +114,12 @@ public class AdminBackupController {
                 .build();
 
         BackupFileDto<List<UserFullBackupDto>> backupFile = new BackupFileDto<>(meta, systemBackupDtos, catalogDtos);
+        // Audit hill climb (§27): announcements + visitor counters ride along
+        // (previously wiped by system restore but never backed up).
+        backupFile.setAnnouncements(
+                backupMapper.toAnnouncementBackupDtoList(backupService.getAnnouncementsForBackup()));
+        backupFile.setVisitorStats(
+                backupMapper.toVisitorStatsBackupDtoList(backupService.getVisitorStatsForBackup()));
 
         String filename = String.format("forkmyfolio-system-backup-%s.json",
                 LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE));
@@ -147,8 +153,14 @@ public class AdminBackupController {
         // Legacy files carry no catalogue: toSkillDomainList(null) -> empty
         // list, and the restore skips the catalogue step (old behaviour).
         List<com.forkmyfolio.model.Skill> catalogSkills = backupMapper.toSkillDomainList(backupFile.getSkills());
+        // Audit hill climb (§27): legacy files carry neither block (null maps
+        // straight through and those tables stay wiped/empty, as before).
+        List<com.forkmyfolio.model.Announcement> announcements =
+                backupMapper.toAnnouncementDomainList(backupFile.getAnnouncements());
+        List<com.forkmyfolio.model.VisitorStats> visitorStats =
+                backupMapper.toVisitorStatsDomainList(backupFile.getVisitorStats());
 
-        restoreService.restoreSystemFromBackup(domainBackup, catalogSkills);
+        restoreService.restoreSystemFromBackup(domainBackup, catalogSkills, announcements, visitorStats);
 
         log.warn("System restore completed successfully. {} users and {} catalogue skills restored.",
                 backupFile.getData().size(), catalogSkills.size());

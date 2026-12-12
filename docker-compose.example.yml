@@ -55,7 +55,7 @@ services:
       # (14 days) keeps sessions alive via the refresh flow.
       - JWT_EXPIRATION_MS=3600000
       - JWT_REFRESH_EXPIRATION_MS=1209600000
-      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=none
       # Cookie hardening is env-driven so HTTPS deployments can set
       # APP_COOKIE_SECURE=true (see .env.example).
       - APP_SECURITY_COOKIE_DOMAIN=${APP_SECURITY_COOKIE_DOMAIN:-}

@@ -53,6 +53,17 @@ public class PersistenceBoundaryIntegrationTest extends AbstractMySqlIntegration
     @BeforeEach
     void setUp() {
         transactionTemplate.execute(status -> {
+            // Native child-first deletes (immediate JDBC): the FK-check toggle
+            // alone is not enough because Hibernate batches the user deletes
+            // and flushes them AFTER the finally block re-enables FK checks
+            // (§27: job_applications rows now legitimately survive restores).
+            jdbcTemplate.execute("DELETE FROM job_application_notes");
+            jdbcTemplate.execute("DELETE FROM job_applications");
+            jdbcTemplate.execute("DELETE FROM contact_messages");
+            jdbcTemplate.execute("DELETE FROM guest_passes");
+            jdbcTemplate.execute("DELETE FROM user_analytics_config");
+            jdbcTemplate.execute("DELETE FROM announcement_reads");
+            jdbcTemplate.execute("DELETE FROM announcements");
             disableForeignKeyChecks();
             try {
                 userRepository.deleteAll();
