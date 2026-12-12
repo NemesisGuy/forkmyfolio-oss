@@ -195,6 +195,15 @@ public class UserAnalyticsConfigServiceImpl implements UserAnalyticsConfigServic
         }
 
         // INHERIT (or incomplete OWN) → platform tracking config.
+        return getPublicPlatformTrackingConfig();
+    }
+
+    @Override
+    @Transactional
+    public TrackingSettings getPublicPlatformTrackingConfig() {
+        // Audit hill climb (§27): slug-less pages (landing) resolve tracking
+        // from the platform config only. Same public values, same fail-soft
+        // disabled result when the platform provider is unset/incomplete.
         var platform = analyticsConfigService.getGlobalConfigEntity();
         TrackingSettings inherited = buildPublicConfig(platform.getProvider(),
                 platform.getUmamiBaseUrl(), platform.getUmamiWebsiteId(),

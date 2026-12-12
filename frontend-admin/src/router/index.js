@@ -3,6 +3,7 @@ import {createRouter, createWebHistory} from 'vue-router';
 import {authService} from '@/services/authService.js';
 import {settingsService} from '@/services/settingsService.js';
 import {usePublicPortfolioStore} from '@/stores/publicPortfolioStore.js';
+import {ensureAnalyticsTracking} from '@/services/analyticsTracking.ts';
 
 // Helper to check if a user is authenticated
 const isAuthenticated = () => authService.isAuthenticated.value;
@@ -526,6 +527,19 @@ router.beforeEach(async (to, from, next) => {
   }
 
   next();
+});
+
+// Audit hill climb (§27): SPA-served public pages had NO analytics tracking
+// (the Nuxt site injects per slug page; this SPA never did). Public
+// portfolio routes track their slug's config; the landing route ('home')
+// tracks the platform config. Fails soft inside the service.
+router.afterEach((to) => {
+  if (PUBLIC_PORTFOLIO_ROUTE_NAMES.has(to.name)) {
+    const slug = typeof to.params.slug === 'string' && to.params.slug ? to.params.slug : null;
+    void ensureAnalyticsTracking(slug);
+  } else if (to.name === 'home') {
+    void ensureAnalyticsTracking(null);
+  }
 });
 
 export default router;

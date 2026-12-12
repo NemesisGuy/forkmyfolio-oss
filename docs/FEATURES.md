@@ -267,7 +267,15 @@ portfolio:
   kept in clear for identification); Umami website ID / base URL and the GA4
   measurement ID are public-by-design tracking values.
 - **Public tracking config** endpoint serves script URL + public website id
-  to portfolio pages (unknown/private slugs are concealed as 404).
+  to portfolio pages (unknown/private slugs are concealed as 404). The
+  tracker is injected on every public surface — Nuxt portfolio pages
+  (SSR), the landing page (platform config endpoint), and SPA-served
+  public pages (router-injected) — with `data-host-url` pinned to the
+  configured instance origin so collection always lands on the intended
+  Umami instance regardless of tracker build. Soft (client-side)
+  navigation within a portfolio is tracked automatically by the Umami
+  script's history patching; cross-owner soft navigation keeps the first
+  owner's website attributed until a full page load.
 - **Connection test** for the effective configuration, and an **analytics
   dashboard** for the owner: summary, pageviews/sessions over time, and
   ranked metrics (pages, referrers, countries, browsers, devices, events).

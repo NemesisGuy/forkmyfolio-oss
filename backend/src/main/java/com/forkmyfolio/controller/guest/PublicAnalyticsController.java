@@ -32,6 +32,19 @@ public class PublicAnalyticsController {
 
     private final UserAnalyticsConfigService userAnalyticsConfigService;
 
+    @GetMapping("/tracking-config")
+    @Operation(summary = "Platform-wide public tracking configuration for slug-less pages (landing page)")
+    public ResponseEntity<ApiResponseWrapper<PublicAnalyticsConfigDto>> getPlatformTrackingConfig() {
+        TrackingSettings settings = userAnalyticsConfigService.getPublicPlatformTrackingConfig();
+        return ResponseEntity.ok(new ApiResponseWrapper<>(new PublicAnalyticsConfigDto(
+                settings.provider(),
+                settings.enabled(),
+                settings.scriptUrl(),
+                settings.websiteId(),
+                settings.recorderEnabled(),
+                settings.recorderUrl())));
+    }
+
     @GetMapping("/{slug}/tracking-config")
     @Operation(summary = "Public tracking configuration for a portfolio (non-credential values only)")
     public ResponseEntity<ApiResponseWrapper<PublicAnalyticsConfigDto>> getTrackingConfig(

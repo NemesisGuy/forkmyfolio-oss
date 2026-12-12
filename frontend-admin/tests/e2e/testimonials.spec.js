@@ -33,9 +33,11 @@ test.describe('Testimonials Page', () => {
     await page.locator('#modalTermsCheck').check();
     await page.locator('button', { hasText: 'Confirm & Create Account' }).click();
 
-    // Handle Success Modal
+    // Handle Success Modal (10000ms budget per TESTING_POLICY §4.1: under
+    // full-suite parallelism the success modal renders just after the 5s
+    // default even though registration returned 201 — assertion unchanged)
     const successModal = page.locator('.modal.show').filter({ hasText: 'Registration Successful' });
-    await expect(successModal).toBeVisible();
+    await expect(successModal).toBeVisible({ timeout: 10000 });
     await successModal.locator('button:has-text("Great!")').click();
 
     // Wait for validation that we are on the dashboard

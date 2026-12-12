@@ -31,6 +31,14 @@ import { useApi } from './useApi';
  * keeps attributing pageviews to the first owner's website, because the
  * Umami tracker binds its website ID once at script load. Full page loads
  * (the common case for cross-owner entry) attribute correctly.
+ *
+ * Audit hill climb (2026-12-12): the Umami script tags now also carry
+ * `data-host-url` (the configured instance origin). Without it, the modern
+ * cloud-built tracker posts pageviews to `gateway.umami.is` by default
+ * instead of the configured instance — verified live on DEV. Pinning the
+ * host makes collection endpoint selection build-independent. The landing
+ * page (`useLandingAnalyticsTracking`) resolves the PLATFORM config via
+ * `/public/analytics/tracking-config` (it has no slug/owner).
  */
 interface PublicTrackingConfig {
   provider: 'NONE' | 'UMAMI' | 'GA4';
@@ -39,6 +47,71 @@ interface PublicTrackingConfig {
   websiteId: string | null;
   recorderEnabled: boolean;
   recorderUrl: string | null;
+}
+
+/** Origin of a script URL for `data-host-url` pinning ('' when unparseable). */
+export function trackingHostUrl(scriptUrl: string): string {
+  try {
+    return new URL(scriptUrl).origin;
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Builds the `useHead` payload for a tracking config (pure; unit-tested).
+ * Umami tags carry `data-host-url` = the configured instance origin so the
+ * collect endpoint never depends on tracker-build defaults (audit §27).
+ */
+export function buildTrackingHead(cfg: PublicTrackingConfig | null) {
+  if (!cfg || !cfg.enabled || !cfg.scriptUrl || !cfg.websiteId) {
+    return {};
+  }
+
+  if (cfg.provider === 'GA4') {
+    // GA4: gtag.js plus the inline config snippet binding the Measurement ID.
+    const measurementId = cfg.websiteId;
+    return {
+      script: [
+        {
+          key: 'ga4-gtag',
+          src: cfg.scriptUrl,
+          defer: true,
+        },
+        {
+          key: 'ga4-config',
+          innerHTML:
+            `window.dataLayer=window.dataLayer||[];` +
+            `function gtag(){dataLayer.push(arguments);}` +
+            `gtag('js',new Date());` +
+            `gtag('config','${measurementId}');`,
+        },
+      ],
+    };
+  }
+
+  // Umami (default): tracker script bound to the public website ID, with an
+  // optional session recorder (only when explicitly enabled server-side).
+  const scripts: Array<Record<string, unknown>> = [
+    {
+      key: 'umami-tracker',
+      src: cfg.scriptUrl,
+      'data-website-id': cfg.websiteId,
+      'data-host-url': trackingHostUrl(cfg.scriptUrl),
+      'data-do-not-track': 'true',
+      defer: true,
+    },
+  ];
+  if (cfg.recorderEnabled && cfg.recorderUrl) {
+    scripts.push({
+      key: 'umami-recorder',
+      src: cfg.recorderUrl,
+      'data-website-id': cfg.websiteId,
+      'data-host-url': trackingHostUrl(cfg.recorderUrl),
+      defer: true,
+    });
+  }
+  return { script: scripts };
 }
 
 export function useAnalyticsTracking() {
@@ -62,53 +135,26 @@ export function useAnalyticsTracking() {
     { watch: [slug] }
   );
 
-  useHead(() => {
-    const cfg = trackingConfig.value;
-    if (!cfg || !cfg.enabled || !cfg.scriptUrl || !cfg.websiteId) {
-      return {};
-    }
+  useHead(() => buildTrackingHead(trackingConfig.value));
+}
 
-    if (cfg.provider === 'GA4') {
-      // GA4: gtag.js plus the inline config snippet binding the Measurement ID.
-      const measurementId = cfg.websiteId;
-      return {
-        script: [
-          {
-            key: 'ga4-gtag',
-            src: cfg.scriptUrl,
-            defer: true,
-          },
-          {
-            key: 'ga4-config',
-            innerHTML:
-              `window.dataLayer=window.dataLayer||[];` +
-              `function gtag(){dataLayer.push(arguments);}` +
-              `gtag('js',new Date());` +
-              `gtag('config','${measurementId}');`,
-          },
-        ],
-      };
-    }
+/**
+ * Landing-page tracking (audit hill climb §27): the root page has no slug,
+ * so it resolves the PLATFORM config from `/public/analytics/tracking-config`.
+ */
+export function useLandingAnalyticsTracking() {
+  const { fetchJson } = useApi();
 
-    // Umami (default): tracker script bound to the public website ID, with an
-    // optional session recorder (only when explicitly enabled server-side).
-    const scripts: Array<Record<string, unknown>> = [
-      {
-        key: 'umami-tracker',
-        src: cfg.scriptUrl,
-        'data-website-id': cfg.websiteId,
-        'data-do-not-track': 'true',
-        defer: true,
-      },
-    ];
-    if (cfg.recorderEnabled && cfg.recorderUrl) {
-      scripts.push({
-        key: 'umami-recorder',
-        src: cfg.recorderUrl,
-        'data-website-id': cfg.websiteId,
-        defer: true,
-      });
+  const { data: trackingConfig } = useAsyncData<PublicTrackingConfig | null>(
+    'analytics-tracking-platform',
+    async (): Promise<PublicTrackingConfig | null> => {
+      try {
+        return await fetchJson<PublicTrackingConfig>('/public/analytics/tracking-config');
+      } catch {
+        return null;
+      }
     }
-    return { script: scripts };
-  });
+  );
+
+  useHead(() => buildTrackingHead(trackingConfig.value));
 }

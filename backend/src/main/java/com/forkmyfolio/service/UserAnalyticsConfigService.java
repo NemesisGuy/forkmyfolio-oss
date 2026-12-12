@@ -48,4 +48,12 @@ public interface UserAnalyticsConfigService {
      * or private (callers may also conceal via 404).
      */
     TrackingSettings getPublicTrackingConfigForSlug(String slug);
+
+    /**
+     * Resolves the public (non-credential) tracking configuration from the
+     * PLATFORM config alone — for slug-less pages such as the landing page
+     * (audit hill climb, KNOWN_ISSUES §27). Returns a disabled config when
+     * the platform provider is unset/incomplete.
+     */
+    TrackingSettings getPublicPlatformTrackingConfig();
 }

@@ -138,7 +138,11 @@ public class SecurityConfig {
                                                                 // DEF-1: public, non-credential tracking config
                                                                 // for portfolio pages (script URL + public website
                                                                 // id only; unknown/private slugs concealed as 404).
-                                                                "/api/v1/public/analytics/*/tracking-config")
+                                                                "/api/v1/public/analytics/*/tracking-config",
+                                                                // Audit hill climb (§27): platform-wide tracking
+                                                                // config for the landing page (same public values,
+                                                                // resolved from the global config — no slug/owner).
+                                                                "/api/v1/public/analytics/tracking-config")
                                                 .permitAll()
                                                 .requestMatchers(HttpMethod.POST,
                                                                 // THIS IS THE FIX: Correctly match the contact message

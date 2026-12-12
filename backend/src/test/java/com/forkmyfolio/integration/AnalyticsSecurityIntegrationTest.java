@@ -497,6 +497,22 @@ class AnalyticsSecurityIntegrationTest extends AbstractMySqlIntegrationTest {
         assertThat(body).doesNotContain("cipher");
     }
 
+    // Audit hill climb (§27): slug-less landing page resolves the PLATFORM
+    // tracking config from the dedicated endpoint (permitAll, same values).
+    @Test
+    void platformTrackingConfig_exposesPlatformValuesWithoutSlug() throws Exception {
+        configurePlatformAnalytics(true);
+
+        MvcResult result = mockMvc.perform(get(PUBLIC_BASE + "/tracking-config"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.enabled").value(true))
+                .andExpect(jsonPath("$.data.scriptUrl").value(PLATFORM_BASE_URL + "/script.js"))
+                .andExpect(jsonPath("$.data.websiteId").value(PLATFORM_WEBSITE_ID))
+                .andExpect(jsonPath("$.data.recorderEnabled").value(false))
+                .andReturn();
+        assertThat(result.getResponse().getContentAsString()).doesNotContain(PLATFORM_API_KEY);
+    }
+
     @Test
     void publicTrackingConfig_concealsUnknownAndPrivatePortfoliosAs404() throws Exception {
         configurePlatformAnalytics(true);

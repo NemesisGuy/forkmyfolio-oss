@@ -3,6 +3,10 @@
 // from SSR request headers (no per-domain config needed) + WebSite JSON-LD.
 import { SITE_NAME, buildWebSiteJsonLd, originFromHeaders } from '#shared/utils/seo';
 
+// Audit hill climb (§27): the landing page had no tracking (no slug) —
+// resolve the platform config so homepage visits are counted too.
+useLandingAnalyticsTracking();
+
 const headers = import.meta.server ? useRequestHeaders(['host', 'x-forwarded-proto']) : {};
 const origin = originFromHeaders(headers as any)
   || (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000');

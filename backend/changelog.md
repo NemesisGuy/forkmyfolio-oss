@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.6] - 2026-12-12
+
+### 🐛 Fixes
+
+- **Umami tracking coverage gaps closed (audit §27 follow-up).**
+  - The Nuxt tracker tags now pin `data-host-url` to the configured
+    instance origin — without it, the modern cloud-built tracker posted
+    pageviews to `gateway.umami.is` instead of the configured instance
+    (verified live). Collection no longer depends on tracker-build
+    defaults.
+  - The **landing page** now tracks via a new platform-wide public
+    tracking-config endpoint (`GET /api/v1/public/analytics/tracking-config`);
+    previously slug-less pages were never counted.
+  - **SPA-served public pages** (admin-prefixed slugs, SPA landing) now
+    inject the tracker via the router (previously no tracking at all on
+    those surfaces).
+
 ## [1.4.8.5] - 2026-12-12
 
 ### ✨ Features
