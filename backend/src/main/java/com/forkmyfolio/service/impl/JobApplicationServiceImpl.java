@@ -123,15 +123,20 @@ public class JobApplicationServiceImpl implements JobApplicationService {
             existing.setSalaryPeriod(updates.getSalaryPeriod());
 
         // Handle status change. K5: moving to an applied-or-later status
-        // stamps appliedAt (with the status-change instant) when the stored
-        // record has none and the update carries none.
+        // stamps appliedAt when the stored record has none and the update
+        // carries none. Default mirrors the CREATE path (2026-12-13 fix):
+        // the discovered date at start-of-day when known, else now — stamping
+        // "today + current time" for a role discovered days earlier recorded
+        // a false applied date (owner prod screenshot, §27c).
         if (updates.getStatus() != null && updates.getStatus() != existing.getStatus()) {
             LocalDateTime now = LocalDateTime.now();
             existing.setStatus(updates.getStatus());
             existing.setStatusUpdatedAt(now);
             if (updates.getAppliedAt() == null && existing.getAppliedAt() == null
                     && isAppliedOrLater(updates.getStatus())) {
-                existing.setAppliedAt(now);
+                java.time.LocalDate discovered = existing.getDiscoveredAt() != null
+                        ? existing.getDiscoveredAt() : updates.getDiscoveredAt();
+                existing.setAppliedAt(discovered != null ? discovered.atStartOfDay() : now);
             }
         }
 

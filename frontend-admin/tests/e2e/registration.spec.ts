@@ -15,7 +15,8 @@ test.describe('Registration Flow', () => {
     console.log('Navigated to /register');
 
     // 2. Fill out the form
-    const uniqueId = Date.now();
+    // Random suffix: parallel workers sharing Date.now() raced into duplicate-email failures.
+    const uniqueId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const email = `e2e_user_${uniqueId}@example.com`;
     const firstName = 'E2E';
     const lastName = 'Tester';
@@ -55,7 +56,8 @@ test.describe('Registration Flow', () => {
     // 6. Verify Redirection
     console.log('Waiting for success modal...');
     const successModal = page.locator('.modal.show').filter({ hasText: 'Registration Successful' });
-    await expect(successModal).toBeVisible();
+    // 10000ms per TESTING_POLICY §4.1 (modal renders just after the 5s default under load).
+    await expect(successModal).toBeVisible({ timeout: 10000 });
     console.log('Success modal visible.');
 
     await successModal.locator('button:has-text("Great!")').click();

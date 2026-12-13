@@ -100,12 +100,13 @@ describe('JobApplicationModal.vue (Phase 8.4)', () => {
     await wrapper.find('#title').setValue('Dev');
     await wrapper.find('#company').setValue('Acme');
     await wrapper.find('#status').setValue('APPLIED');
-    await wrapper.find('#applied-at').setValue('2026-03-01T10:30');
+    await wrapper.find('#applied-at').setValue('2026-03-01');
     await wrapper.find('button.btn-primary').trigger('click');
 
     const payload = wrapper.emitted('save')![0][0] as Record<string, unknown>;
     expect(payload.status).toBe('APPLIED');
-    expect(payload.appliedAt).toBe('2026-03-01T10:30');
+    // §27c: date-only field sends midnight explicitly (LocalDateTime contract).
+    expect(payload.appliedAt).toBe('2026-03-01T00:00:00');
   });
 
   it('edit mode: emits status, explicit visible, and omits blank fields', async () => {
@@ -127,7 +128,7 @@ describe('JobApplicationModal.vue (Phase 8.4)', () => {
     expect(payload.status).toBe('OFFER');
     expect(payload.visible).toBe(true);
     expect(payload.jobLocation).toBe('Remote');
-    expect(payload.appliedAt).toBe('2026-02-01T09:00');
+    expect(payload.appliedAt).toBe('2026-02-01T00:00:00');
     expect(payload.jobType).toBeUndefined();
     expect(payload.initialNote).toBeUndefined();
   });
@@ -154,7 +155,8 @@ describe('JobApplicationModal.vue (Phase 8.4)', () => {
 
     expect(wrapper.find('#status').exists()).toBe(true);
     expect(wrapper.find('#applied-at').exists()).toBe(true);
-    expect((wrapper.find('#applied-at').element as HTMLInputElement).type).toBe('datetime-local');
+    // §27c: applied date is a calendar-date field, like the other dates.
+    expect((wrapper.find('#applied-at').element as HTMLInputElement).type).toBe('date');
     // Visibility stays edit-only.
     expect(wrapper.find('#visible-switch').exists()).toBe(false);
   });
@@ -183,7 +185,7 @@ describe('JobApplicationModal.vue (Phase 8.4)', () => {
     expect((wrapper.find('#location').element as HTMLInputElement).value).toBe('Cape Town');
     expect((wrapper.find('#salary-range').element as HTMLInputElement).value).toBe('R45k');
     expect((wrapper.find('#status').element as HTMLSelectElement).value).toBe('INTERVIEW_SCHEDULED');
-    // appliedAt is a datetime-local field: populated via slice(0, 16).
-    expect((wrapper.find('#applied-at').element as HTMLInputElement).value).toBe('2026-02-01T09:00');
+    // appliedAt is a date-only field (§27c): populated via slice(0, 10).
+    expect((wrapper.find('#applied-at').element as HTMLInputElement).value).toBe('2026-02-01');
   });
 });

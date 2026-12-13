@@ -414,4 +414,60 @@ class RateLimitingFilterTest {
 
         assertExhaustedAt(120);
     }
+
+    // §27c (2026-12-13): analytics and general requests shared the GEN: bucket
+    // key, so whichever type hit a fresh IP first fixed that bucket's budget
+    // for both — a tracking-config call landing first created the tiny
+    // 30/min analytics bucket for ALL general traffic from that IP
+    // ("Unable to Load Projects" e2e/prod failures), and vice versa let
+    // analytics escape its tight budget behind a general bucket.
+    @Test
+    void analyticsFirstRequest_doesNotShrinkGeneralBucketForSameIp() throws ServletException, IOException {
+        ReflectionTestUtils.setField(rateLimitingFilter, "guestGeneralCapacity", 100000);
+        ReflectionTestUtils.setField(rateLimitingFilter, "guestGeneralRefill", 100000);
+        ReflectionTestUtils.setField(rateLimitingFilter, "guestAnalyticsCapacity", 30);
+        ReflectionTestUtils.setField(rateLimitingFilter, "guestAnalyticsRefill", 30);
+        when(request.getRemoteAddr()).thenReturn("192.168.1.50");
+        when(securityContext.getAuthentication()).thenReturn(null);
+        StringWriter stringWriter = new StringWriter();
+        when(response.getWriter()).thenReturn(new PrintWriter(stringWriter));
+
+        // Analytics lands first (creates the ANA: bucket).
+        when(request.getRequestURI()).thenReturn("/api/v1/public/analytics/jane/tracking-config");
+        rateLimitingFilter.doFilter(request, response, filterChain);
+
+        // 200 general requests from the same IP must ALL pass (general budget,
+        // not the 30/min analytics budget the old shared key imposed).
+        when(request.getRequestURI()).thenReturn("/api/v1/portfolios/jane-doe");
+        for (int i = 0; i < 200; i++) {
+            rateLimitingFilter.doFilter(request, response, filterChain);
+        }
+
+        verify(response, never()).setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+        verify(filterChain, times(201)).doFilter(request, response);
+    }
+
+    @Test
+    void generalFirstRequest_doesNotGrantAnalyticsTheGeneralBudget() throws ServletException, IOException {
+        ReflectionTestUtils.setField(rateLimitingFilter, "guestGeneralCapacity", 100000);
+        ReflectionTestUtils.setField(rateLimitingFilter, "guestGeneralRefill", 100000);
+        ReflectionTestUtils.setField(rateLimitingFilter, "guestAnalyticsCapacity", 30);
+        ReflectionTestUtils.setField(rateLimitingFilter, "guestAnalyticsRefill", 30);
+        when(request.getRemoteAddr()).thenReturn("192.168.1.51");
+        when(securityContext.getAuthentication()).thenReturn(null);
+        StringWriter stringWriter = new StringWriter();
+        when(response.getWriter()).thenReturn(new PrintWriter(stringWriter));
+
+        // General lands first (creates the GEN: bucket).
+        when(request.getRequestURI()).thenReturn("/api/v1/portfolios/jane-doe");
+        rateLimitingFilter.doFilter(request, response, filterChain);
+
+        // Analytics burst must still hit ITS OWN 30/min ceiling.
+        when(request.getRequestURI()).thenReturn("/api/v1/public/analytics/jane/tracking-config");
+        for (int i = 0; i < 40; i++) {
+            rateLimitingFilter.doFilter(request, response, filterChain);
+        }
+
+        verify(response, atLeastOnce()).setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+    }
 }

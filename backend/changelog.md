@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.7] - 2026-12-13
+
+### 🐛 Fixes
+
+- **Applied date no longer stamps “today + now” when marking a role
+  Rejected/Applied.** The update path defaulted a missing `appliedAt` to
+  the status-change instant, while create defaulted to the discovered
+  date — a role discovered 2026-12-10 and marked Rejected on 12-13 showed
+  applied `2026-12-13 21:11`. Update now mirrors create (discovered date
+  at start-of-day, else now), and the form's Applied date is a date-only
+  field (`yyyy-mm-dd`, sent as midnight) like the other date fields.
+- **Rate-limit bucket collision fixed.** Analytics requests shared the
+  `GEN:` bucket key with general traffic, so whichever request type hit a
+  fresh IP first fixed that bucket's budget for both — a tracking-config
+  call landing first throttled ALL general traffic from that IP at the
+  tiny 30/min analytics budget (“Unable to Load …” failures), and vice
+  versa let analytics escape its budget. Analytics now has its own
+  `ANA:` namespace.
 ## [1.4.8.6] - 2026-12-12
 
 ### 🐛 Fixes

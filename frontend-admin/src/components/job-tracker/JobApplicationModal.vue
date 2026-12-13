@@ -88,7 +88,9 @@ watch(() => props.modelValue, (newVal) => {
         salaryCurrency: app.salaryCurrency || '',
         salaryPeriod: app.salaryPeriod || '',
         status: app.status,
-        appliedAt: (app.appliedAt || '').slice(0, 16),
+        // Date-only field (§27c): applied date is a calendar date, not a
+        // timestamp — slice to yyyy-mm-dd like the other date fields.
+        appliedAt: (app.appliedAt || '').slice(0, 10),
         visible: app.visible ?? false,
         initialNote: '' // Notes are managed in the details view
       };
@@ -135,6 +137,16 @@ const closeModal = () => {
  */
 const omitBlank = (value: string) => (value.trim() === '' ? undefined : value.trim());
 
+/**
+ * §27c: Applied date is a date-only field (yyyy-mm-dd in the form), but the
+ * backend contract is LocalDateTime — send midnight explicitly so Jackson
+ * parsing never depends on date-only leniency.
+ */
+const appliedAtForPayload = () => {
+  const date = omitBlank(form.value.appliedAt);
+  return date ? `${date.slice(0, 10)}T00:00:00` : undefined;
+};
+
 const save = () => {
   if (!form.value.jobTitle || !form.value.companyName) {
     return; // required-field validation
@@ -162,7 +174,7 @@ const save = () => {
       salaryCurrency: omitBlank(form.value.salaryCurrency),
       salaryPeriod: omitBlank(form.value.salaryPeriod),
       status: form.value.status,
-      appliedAt: omitBlank(form.value.appliedAt),
+      appliedAt: appliedAtForPayload(),
       // Explicit user choice — the backend preserves visibility when this is
       // omitted, and applies it when present.
       visible: form.value.visible
@@ -192,7 +204,7 @@ const save = () => {
       salaryCurrency: omitBlank(form.value.salaryCurrency),
       salaryPeriod: omitBlank(form.value.salaryPeriod),
       status: form.value.status,
-      appliedAt: omitBlank(form.value.appliedAt),
+      appliedAt: appliedAtForPayload(),
       initialNote: omitBlank(form.value.initialNote)
     } as CreateJobApplicationRequest;
     emit('save', payload);
@@ -276,7 +288,7 @@ const save = () => {
               </div>
               <div class="col-md-6 mb-3">
                 <label for="applied-at" class="form-label">Applied date</label>
-                <input type="datetime-local" class="form-control" id="applied-at" v-model="form.appliedAt">
+                <input type="date" class="form-control" id="applied-at" v-model="form.appliedAt">
               </div>
               <div class="col-md-6 mb-3" v-if="isEditing">
                 <label class="form-label d-block">Visibility</label>

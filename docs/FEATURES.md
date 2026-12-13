@@ -224,8 +224,10 @@ portfolio:
 - **Notes** — append-only dated notes per application.
 - **Create in any status** — new applications can be created directly in any
   pipeline status (not just Draft) with an applied date; the backend defaults
-  `appliedAt` sensibly (discovered date, else now) for applied-or-later
-  statuses when none is given.
+  `appliedAt` sensibly (discovered date at start-of-day, else now) for
+  applied-or-later statuses when none is given — on create AND on status
+  transitions alike (aligned 2026-12-13). The Applied date field is
+  date-only.
 - **Filtering & views** — search by company/job title; status filter with an
   explicit **All** chip (plus per-status chips with counts and a Status
   dropdown), employment-type and work-arrangement filters, a "Show archived"

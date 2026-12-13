@@ -199,7 +199,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
             return;
         }
 
-        String key = resolveKey(request, isDownload, path, isAuthRoute);
+        String key = resolveKey(request, isDownload, isAnalytics, path, isAuthRoute);
         Bucket bucket = buckets.computeIfAbsent(key,
                 k -> createNewBucket(isDownload, isAnalytics, isAuthRoute));
 
@@ -214,9 +214,15 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         }
     }
 
-    private String resolveKey(HttpServletRequest request, boolean isDownload, String path, boolean isAuthRoute) {
+    private String resolveKey(HttpServletRequest request, boolean isDownload, boolean isAnalytics, String path, boolean isAuthRoute) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        String prefix = isAuthRoute ? "AUTH-IP:" : (isDownload ? "DL:" : "GEN:");
+        // §27c: analytics MUST NOT share the GEN: namespace with general
+        // traffic — buckets are created computeIfAbsent-style from the FIRST
+        // request's type, so a tracking-config call landing first on a fresh
+        // IP created the tiny analytics bucket (30/min) for ALL general
+        // requests from that IP (and vice versa: analytics escaped its tight
+        // budget behind a general bucket). Separate ANA: namespace fixes both.
+        String prefix = isAuthRoute ? "AUTH-IP:" : (isDownload ? "DL:" : (isAnalytics ? "ANA:" : "GEN:"));
 
         // Auth endpoints are ALWAYS keyed by client IP, never by a principal:
         // a stale SecurityContext from another request must not let a caller

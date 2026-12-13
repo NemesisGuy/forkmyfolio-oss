@@ -173,6 +173,26 @@ class JobApplicationServiceImplTest {
     }
 
     @Test
+    void updateApplication_statusChangeWithDiscoveredDate_defaultsAppliedAtToDiscoveredDay() {
+        // §27c (owner prod screenshot): INTERESTED (discovered 2026-12-10, no
+        // appliedAt) -> REJECTED stamped appliedAt=today+time. The update
+        // default must mirror CREATE: discovered date at start-of-day.
+        mockApplication.setStatus(ApplicationStatus.INTERESTED);
+        mockApplication.setAppliedAt(null);
+        mockApplication.setDiscoveredAt(LocalDate.of(2026, 12, 10));
+        when(jobApplicationRepository.findByUuid(appUuid)).thenReturn(Optional.of(mockApplication));
+        when(jobApplicationRepository.save(any(JobApplication.class))).thenAnswer(i -> i.getArguments()[0]);
+
+        JobApplication updates = new JobApplication();
+        updates.setStatus(ApplicationStatus.REJECTED);
+
+        JobApplication result = jobApplicationService.updateApplication(appUuid, updates, null, currentUser);
+
+        assertEquals(ApplicationStatus.REJECTED, result.getStatus());
+        assertEquals(LocalDateTime.of(2026, 12, 10, 0, 0), result.getAppliedAt());
+    }
+
+    @Test
     void updateApplication_explicitAppliedAt_appliesIt() {
         mockApplication.setStatus(ApplicationStatus.DRAFT);
         when(jobApplicationRepository.findByUuid(appUuid)).thenReturn(Optional.of(mockApplication));
