@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.9] - 2026-12-15
+
+### ✨ Features
+
+- **Multi-image project heroes (carousel).** A project's `imageUrl` may now
+  carry several comma-separated image URLs: the project detail page (Nuxt
+  and SPA) renders a carousel with controls/dots/counter, list thumbnails
+  and OG cards use the first image. Previously the whole string was used as
+  one URL and rendered a blank banner (found by the profile-population
+  agent, §27e).
+
+### 🐛 Fixes
+
+- **Skill typeahead keyboard activation.** Suggestion buttons listened only
+  to `mousedown`, so keyboard activation (Tab + Enter/Space) did nothing;
+  they now also handle `click` (mousedown kept only as a blur guard).
+  Enter-in-input appending to an existing selection is pinned by tests.
+
 ## [1.4.8.8] - 2026-12-15
 
 ### ✨ Features

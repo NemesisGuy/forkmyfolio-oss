@@ -95,7 +95,9 @@ All of the following are owned by the signed-in user and managed from the
   ordering (with position-0 auto-chronological fallback), skill tagging.
 - **Projects** — title, description, repo/live URLs, image, media URL,
   manual ordering, visibility, structured **key features** list (ordered
-  bullets), skill tagging.
+  bullets), skill tagging. The image URL may list several comma-separated
+  images: the detail page renders them as a carousel, list thumbnails and
+  OG cards use the first.
 - **Additional Projects** — a lightweight overflow list (name, one-line
   summary, tech stack, live/repo links, ordering, `visible` flag) for when an
   owner has more projects than fit as full cards. Managed via

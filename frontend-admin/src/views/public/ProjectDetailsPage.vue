@@ -46,7 +46,29 @@
         <div v-else-if="mediaType === 'image'" class="media-embed-wrapper" style="height: 50vh;">
           <img :src="project.mediaUrl" alt="Project Media" class="glass-iframe" style="object-fit: contain;">
         </div>
-        <div v-else :style="{ backgroundImage: `url(${project.imageUrl || ''})` }" class="hero-image-bg">
+        <div v-else-if="heroImages.length > 1" class="hero-image-bg" data-testid="hero-carousel">
+          <div class="hero-overlay"></div>
+          <img :src="heroImages[heroIndex]" alt="Project image" class="hero-carousel-img">
+          <button type="button" class="hero-nav-btn hero-nav-prev" data-testid="hero-prev" aria-label="Previous image" @click="heroPrev">
+            <ChevronLeft style="width: 20px; height: 20px;" />
+          </button>
+          <button type="button" class="hero-nav-btn hero-nav-next" data-testid="hero-next" aria-label="Next image" @click="heroNext">
+            <ChevronRight style="width: 20px; height: 20px;" />
+          </button>
+          <div class="hero-dots">
+            <button
+              v-for="(img, idx) in heroImages"
+              :key="idx"
+              type="button"
+              class="hero-dot"
+              :class="{ active: idx === heroIndex }"
+              :aria-label="`Show image ${idx + 1}`"
+              @click="heroIndex = idx"
+            />
+          </div>
+          <span class="hero-counter">{{ heroIndex + 1 }} / {{ heroImages.length }}</span>
+        </div>
+        <div v-else :style="{ backgroundImage: `url(${heroImages[0] || ''})` }" class="hero-image-bg">
           <div class="hero-overlay"></div>
         </div>
       </div>
@@ -128,14 +150,15 @@
 </template>
 
 <script setup lang="ts">
-import {onMounted, ref} from 'vue';
+import {onMounted, ref, watch} from 'vue';
 import {ApiError} from '@/services/api/index.js';
 import LoadingModal from '@/components/common/modals/LoadingModal.vue';
 import {usePublicPortfolioStore} from '@/stores/publicPortfolioStore.js';
 // FIX: Import the new SkillBadge component
 import SkillBadge from '@/components/common/SkillBadge.vue';
 import type { Project, Portfolio, Skill } from '@/types';
-import { AlertTriangle, RefreshCw, ExternalLink, Github, Linkedin, Share2, ArrowLeft } from 'lucide-vue-next';
+import { AlertTriangle, RefreshCw, ExternalLink, Github, Linkedin, Share2, ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-vue-next';
+import { parseProjectImages } from '@/utils/projectImages';
 
 const props = defineProps({
   uuid: {
@@ -165,6 +188,17 @@ const mediaType = computed(() => getMediaType(project.value?.mediaUrl || ''));
 const embedUrl = computed(() => {
   return getEmbedUrl(project.value?.mediaUrl || '', true);
 });
+
+// §27e: multi-image hero carousel (comma-separated imageUrl list).
+const heroImages = computed(() => parseProjectImages(project.value?.imageUrl));
+const heroIndex = ref(0);
+const heroPrev = () => {
+  heroIndex.value = (heroIndex.value - 1 + heroImages.value.length) % heroImages.value.length;
+};
+const heroNext = () => {
+  heroIndex.value = (heroIndex.value + 1) % heroImages.value.length;
+};
+watch(heroImages, () => { heroIndex.value = 0; });
 
 // All tooltip logic has been removed from here and is now in SkillBadge.vue
 
@@ -242,6 +276,63 @@ onMounted(loadProject);
   background-size: cover;
   background-position: center;
   position: relative;
+}
+
+/* §27e hero carousel (multi-image imageUrl) */
+.hero-carousel-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hero-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  cursor: pointer;
+}
+.hero-nav-prev { left: 16px; }
+.hero-nav-next { right: 16px; }
+.hero-dots {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  z-index: 3;
+}
+.hero-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+  padding: 0;
+}
+.hero-dot.active { background: #fff; }
+.hero-counter {
+  position: absolute;
+  bottom: 12px;
+  right: 16px;
+  z-index: 3;
+  color: #fff;
+  font-size: 0.85rem;
+  background: rgba(0, 0, 0, 0.45);
+  padding: 2px 10px;
+  border-radius: 999px;
 }
 
 .media-embed-wrapper {

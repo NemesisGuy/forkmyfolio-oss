@@ -63,7 +63,9 @@ describe('SkillTagInput (Phase 0.28 C1)', () => {
   it('clicking a suggestion emits the skill NAME (never undefined)', async () => {
     const wrapper = await openSuggestions(['Java']);
 
+    // Real mouse click = mousedown (blur-prevented) followed by click (§27e).
     await suggestionChips(wrapper)[0].trigger('mousedown');
+    await suggestionChips(wrapper)[0].trigger('click');
 
     expect(wrapper.emitted('update:modelValue')).toHaveLength(1);
     expect(wrapper.emitted('update:modelValue')![0][0]).toEqual(['Java']);
@@ -104,6 +106,28 @@ describe('SkillTagInput (Phase 0.28 C1)', () => {
     const tag = wrapper.find('span.skill-tag');
     expect(tag.text()).toContain('Java');
     expect(tag.find('i').classes().join(' ')).toContain('fa-brands fa-java');
+  });
+
+  // §27e: keyboard path must APPEND to the existing selection, never replace it.
+  it('Enter appends the top suggestion to an existing selection (never replaces)', async () => {
+    const wrapper = mountPicker(['Java', 'Vue.js', 'Docker'], ['Java']);
+    const input = wrapper.find('input');
+    await input.trigger('focus');
+    await input.setValue('Vue');
+    await input.trigger('keydown', { key: 'Enter' });
+
+    expect(wrapper.emitted('update:modelValue')![0][0]).toEqual(['Java', 'Vue.js']);
+  });
+
+  // §27e: suggestion buttons previously listened only to mousedown, so
+  // keyboard activation (Tab + Enter/Space fires click, not mousedown) did
+  // nothing. Click must add (and append) too.
+  it('clicking a suggestion (keyboard activation) appends to the selection', async () => {
+    const wrapper = await openSuggestions(['Java', 'Vue.js'], ['Java']);
+
+    await suggestionChips(wrapper)[0].trigger('click');
+
+    expect(wrapper.emitted('update:modelValue')![0][0]).toEqual(['Java', 'Vue.js']);
   });
 
   it('removes a selected tag via its close button', async () => {

@@ -147,6 +147,7 @@ import LoadingModal from '@/components/common/modals/LoadingModal.vue';
 import SkillBadge from '@/components/common/SkillBadge.vue';
 import type { Project, Portfolio, User, Skill } from '@/types';
 import { getThumbnailUrl } from '@/utils/mediaUtils';
+import { firstProjectImage } from '@/utils/projectImages';
 
 // Use the central store for all data
 const {portfolio, isLoading, error, currentSlug} = usePublicPortfolioStore();
@@ -187,9 +188,10 @@ const fetchVimeoThumbnail = async (url: string) => {
   }
 };
 
-// Helper for thumbnail
+// Helper for thumbnail (§27e: multi-image imageUrl → first image)
 const getSmartThumbnail = (project: Project) => {
-  if (project.imageUrl) return project.imageUrl;
+  const firstImage = firstProjectImage(project.imageUrl);
+  if (firstImage) return firstImage;
 
   // 1. If explicit mediaUrl is present, try to derive
   if (project.mediaUrl) {

@@ -36,7 +36,8 @@
             :key="skill.uuid || skill.name"
             class="badge skill-suggestion-tag"
             type="button"
-            @mousedown.prevent="addSkill(nameOf(skill))"
+            @mousedown.prevent
+            @click.prevent="addSkill(nameOf(skill))"
           >
             <i :class="[getIconClass(skill), 'me-2']" aria-hidden="true"></i>
             {{ nameOf(skill) }}

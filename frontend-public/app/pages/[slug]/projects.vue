@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { firstProjectImage } from '#shared/utils/projectImages';
+
 const route = useRoute();
 const slug = route.params.slug as string;
 // DEF-1: public analytics tracking (non-credential config; fails soft).
@@ -89,9 +91,10 @@ const fetchVimeoThumbnail = async (url: string) => {
   }
 };
 
-// Helper for thumbnail
+// Helper for thumbnail (§27e: multi-image imageUrl → first image)
 const getSmartThumbnail = (project: any) => {
-  if (project.imageUrl) return project.imageUrl;
+  const firstImage = firstProjectImage(project.imageUrl);
+  if (firstImage) return firstImage;
 
   // 1. If explicit mediaUrl is present, try to derive
   if (project.mediaUrl) {
