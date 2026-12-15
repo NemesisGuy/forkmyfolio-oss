@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [1.4.8.11] - 2026-12-15
 
+### ✨ Features
+
+- **Featured-project curation (Flyway V20).** Mark projects featured and
+  the public projects page shows those as full cards while the rest
+  collapse into the compact “More projects” link list (with status badges
+  and facts) — the brief-style shortlist for portfolios with 30+ projects.
+  No featured projects = every project a card (legacy behaviour). Also
+  closes the SPA parity gap: the SPA projects page now renders the
+  Additional Projects list too. Dropdown menus on both frontends get the
+  stronger 20px backdrop blur.
+
 ### 🐛 Fixes
 
 - **Project save 400 on staging (empty-string enums).** The project form
