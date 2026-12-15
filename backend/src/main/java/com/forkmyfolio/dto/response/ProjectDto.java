@@ -34,6 +34,9 @@ public class ProjectDto {
     @Schema(description = "URL to a blog post / article / write-up about the project.", example = "https://example.com/blog/my-project")
     private String blogPostUrl;
 
+    @Schema(description = "Featured projects render as full cards; others collapse into the compact list when any featured exist (§27g).")
+    private boolean featured;
+
     // §27f attribute groups (all optional; null = unspecified).
     private com.forkmyfolio.model.enums.ProjectStatus status;
     private java.time.LocalDate startedAt;

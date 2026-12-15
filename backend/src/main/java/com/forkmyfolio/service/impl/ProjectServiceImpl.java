@@ -96,6 +96,7 @@ public class ProjectServiceImpl implements ProjectService {
         existingProject.setRepoUrl(projectWithUpdates.getRepoUrl());
         existingProject.setLiveUrl(projectWithUpdates.getLiveUrl());
         existingProject.setBlogPostUrl(projectWithUpdates.getBlogPostUrl());
+        existingProject.setFeatured(projectWithUpdates.isFeatured());
         existingProject.setImageUrl(projectWithUpdates.getImageUrl());
         // (§27f) mediaUrl was previously never copied here — edits silently
         // kept the old value. Copy it (and the attribute groups) now.

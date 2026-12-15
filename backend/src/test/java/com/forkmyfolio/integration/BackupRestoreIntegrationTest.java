@@ -3,6 +3,7 @@ package com.forkmyfolio.integration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -18,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -148,6 +150,80 @@ public class BackupRestoreIntegrationTest extends AbstractMySqlIntegrationTest {
                 assertThat(found)
                                 .as("the backup must contain the user's real content")
                                 .isTrue();
+        }
+
+        /**
+         * §27g: featured flag persists through update; mediaUrl regression pin —
+         * updateProject previously never copied mediaUrl, so edits silently
+         * kept the old value.
+         */
+        @Test
+        void updateProject_persistsFeaturedAndMediaUrl() throws Exception {
+                MvcResult before = mockMvc.perform(get("/api/v1/me/projects")
+                                .header("Authorization", "Bearer " + jwt))
+                                .andExpect(status().isOk())
+                                .andReturn();
+                String uuid = null;
+                for (var node : objectMapper.readTree(before.getResponse().getContentAsString()).path("data")) {
+                        if (projectTitle.equals(node.path("title").asText())) {
+                                uuid = node.path("uuid").asText();
+                        }
+                }
+                assertThat(uuid).isNotBlank();
+
+                mockMvc.perform(put("/api/v1/me/projects/" + uuid)
+                                .header("Authorization", "Bearer " + jwt)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                {"title": "%s", "description": "Updated via featured pin",
+                                                 "mediaUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                                                 "featured": true, "visible": true, "displayOrder": 7,
+                                                 "skills": [], "keyFeatures": []}
+                                                """.formatted(projectTitle)))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.data.featured").value(true))
+                                .andExpect(jsonPath("$.data.mediaUrl").value("https://www.youtube.com/watch?v=dQw4w9WgXcQ"));
+
+                mockMvc.perform(get("/api/v1/me/projects/" + uuid)
+                                .header("Authorization", "Bearer " + jwt))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.data.featured").value(true))
+                                .andExpect(jsonPath("$.data.mediaUrl").value("https://www.youtube.com/watch?v=dQw4w9WgXcQ"));
+        }
+
+        /**
+         * §27g follow-up (owner staging screenshot): the project form sent
+         * "" for unset enum/date fields (status/licenseType/ownershipType/
+         * startedAt) and Jackson rejected the whole PUT with 400
+         * "Malformed request body". Empty strings must deserialize as null.
+         */
+        @Test
+        void updateProject_emptyStringEnumsAndDates_areTreatedAsNull() throws Exception {
+                MvcResult before = mockMvc.perform(get("/api/v1/me/projects")
+                                .header("Authorization", "Bearer " + jwt))
+                                .andExpect(status().isOk())
+                                .andReturn();
+                String uuid = null;
+                for (var node : objectMapper.readTree(before.getResponse().getContentAsString()).path("data")) {
+                        if (projectTitle.equals(node.path("title").asText())) {
+                                uuid = node.path("uuid").asText();
+                        }
+                }
+                assertThat(uuid).isNotBlank();
+
+                mockMvc.perform(put("/api/v1/me/projects/" + uuid)
+                                .header("Authorization", "Bearer " + jwt)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                {"title": "%s", "description": "Empty-string enums pin",
+                                                 "status": "", "licenseType": "", "ownershipType": "",
+                                                 "startedAt": "", "endedAt": "",
+                                                 "visible": true, "displayOrder": 3,
+                                                 "skills": [], "keyFeatures": []}
+                                                """.formatted(projectTitle)))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.data.status").doesNotExist())
+                                .andExpect(jsonPath("$.data.licenseType").doesNotExist());
         }
 
         @Test

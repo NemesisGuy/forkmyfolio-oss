@@ -78,6 +78,22 @@ describe('ProjectFormModal key features (Phase 7.4 §6)', () => {
     expect(wrapper.emitted('save')![0][0].blogPostUrl).toBe('https://blog.example.com/writeup');
   });
 
+  // §27g follow-up: unset selects/dates must be OMITTED (undefined), never
+  // "" — Jackson rejects "" for enum/date fields with 400 (owner staging).
+  it('omits empty attribute fields from the save payload', async () => {
+    const wrapper = mountModal();
+    await openForEdit(wrapper, baseProject);
+    await saveButton(wrapper)!.trigger('click');
+
+    const payload = wrapper.emitted('save')![0][0] as Record<string, unknown>;
+    expect(payload.status).toBeUndefined();
+    expect(payload.licenseType).toBeUndefined();
+    expect(payload.ownershipType).toBeUndefined();
+    expect(payload.startedAt).toBeUndefined();
+    expect(payload.testCount).toBeUndefined();
+    expect(payload.coveragePercent).toBeUndefined();
+  });
+
   it('shows the empty-state hint for projects without key features', async () => {
     const wrapper = mountModal();
     await openForEdit(wrapper, { ...baseProject, keyFeatures: [] });

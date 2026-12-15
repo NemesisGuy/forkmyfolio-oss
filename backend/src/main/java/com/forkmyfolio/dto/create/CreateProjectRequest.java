@@ -32,6 +32,9 @@ public class CreateProjectRequest {
     @URL(message = "Blog post URL must be a valid URL")
     private String blogPostUrl;
 
+    @Schema(description = "Whether this project is featured on the public projects page (§27g).")
+    private Boolean featured;
+
     // §27f attribute groups (all optional).
     private com.forkmyfolio.model.enums.ProjectStatus status;
     private java.time.LocalDate startedAt;

@@ -52,7 +52,7 @@
 
       <div v-else-if="projects && projects.length > 0"
            class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
-        <div v-for="(project, index) in projects" :key="project.uuid"
+        <div v-for="(project, index) in featuredProjects" :key="project.uuid"
              :style="{ 'animation-delay': (index * 0.1) + 0.2 + 's' }"
              class="col animate-fade-in-up">
           <router-link :to="{ name: 'project-details', params: { uuid: project.uuid } }"
@@ -109,6 +109,54 @@
         </div>
       </div>
 
+      <!-- §27g + K2: compact "More projects" list (non-featured full projects
+           linking to their detail pages, then Additional Projects). -->
+      <section v-if="overflowProjects.length > 0 || additionalProjects.length > 0" class="additional-projects mt-5 mx-auto" style="max-width: 900px;" data-testid="more-projects">
+        <h2 class="h4 glass-title mb-3 text-center">More projects</h2>
+        <ul class="list-group glass-card">
+          <li v-for="project in overflowProjects" :key="'overflow-' + project.uuid"
+              class="list-group-item additional-project-item">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+              <div class="me-auto">
+                <h3 class="h6 mb-1">
+                  <router-link :to="{ name: 'project-details', params: { uuid: project.uuid } }">{{ project.title }}</router-link>
+                  <span v-if="projectStatusLabel(project)" class="badge bg-secondary ms-2 align-middle" style="font-size: 0.65rem;">{{ projectStatusLabel(project) }}</span>
+                </h3>
+                <p v-if="project.description" class="small glass-description mb-1">{{ project.description.substring(0, 140) }}{{ project.description.length > 140 ? '…' : '' }}</p>
+                <div v-if="projectFactRows(project).length" class="small text-muted">
+                  {{ projectFactRows(project).map(f => f.value).join(' · ') }}
+                </div>
+              </div>
+              <span class="d-flex gap-3 flex-shrink-0">
+                <a v-if="project.liveUrl" :href="project.liveUrl" target="_blank" rel="noopener noreferrer" class="small">Live</a>
+                <a v-if="project.repoUrl" :href="project.repoUrl" target="_blank" rel="noopener noreferrer" class="small">Repo</a>
+                <a v-if="project.blogPostUrl" :href="project.blogPostUrl" target="_blank" rel="noopener noreferrer" class="small">Write-up</a>
+              </span>
+            </div>
+          </li>
+          <li v-for="project in additionalProjects" :key="project.uuid ?? project.name"
+              class="list-group-item additional-project-item">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+              <div class="me-auto">
+                <h3 class="h6 mb-1">
+                  <a v-if="project.liveUrl" :href="project.liveUrl" target="_blank" rel="noopener noreferrer">{{ project.name }}</a>
+                  <template v-else>{{ project.name }}</template>
+                </h3>
+                <p v-if="project.summary" class="small glass-description mb-1">{{ project.summary }}</p>
+                <small v-if="project.techStack" class="text-muted">{{ project.techStack }}</small>
+                <div v-if="projectFactRows(project).length" class="small text-muted">
+                  {{ projectFactRows(project).map(f => f.value).join(' · ') }}
+                </div>
+              </div>
+              <span class="d-flex gap-3 flex-shrink-0">
+                <a v-if="project.repoUrl" :href="project.repoUrl" target="_blank" rel="noopener noreferrer" class="small">Repo</a>
+                <a v-if="project.blogPostUrl" :href="project.blogPostUrl" target="_blank" rel="noopener noreferrer" class="small">Write-up</a>
+              </span>
+            </div>
+          </li>
+        </ul>
+      </section>
+
       <!-- Enhanced empty state with a helpful tip for the owner -->
       <div v-else class="glass-card mx-auto" style="max-width: 800px;">
         <div class="card-body text-center p-5">
@@ -150,7 +198,7 @@ import SkillBadge from '@/components/common/SkillBadge.vue';
 import type { Project, Portfolio, User, Skill } from '@/types';
 import { getThumbnailUrl } from '@/utils/mediaUtils';
 import { firstProjectImage } from '@/utils/projectImages';
-import { projectStatusLabel } from '@/utils/projectFacts';
+import { projectStatusLabel, projectFactRows, splitFeaturedProjects } from '@/utils/projectFacts';
 
 // Use the central store for all data
 const {portfolio, isLoading, error, currentSlug} = usePublicPortfolioStore();
@@ -163,6 +211,20 @@ const projects = computed(() => {
   const projs = (portfolioData?.projects || []);
   // Sort by displayOrder ascending (lower number first)
   return projs.sort((a, b) => (a.displayOrder || 999) - (b.displayOrder || 999));
+});
+
+// §27g featured curation: featured → cards; rest → compact "More projects".
+const featuredSplit = computed(() => splitFeaturedProjects(projects.value));
+const featuredProjects = computed(() => featuredSplit.value.featured);
+const overflowProjects = computed(() => featuredSplit.value.overflow);
+
+// K2 additional projects (visible-only from the backend; defensive filter).
+const additionalProjects = computed(() => {
+  const data = portfolio.value as unknown as { additionalProjects?: Array<Record<string, unknown>> } | null;
+  const list = (data?.additionalProjects || []).filter((p) => p && p.visible !== false);
+  return [...list].sort(
+    (a, b) => ((a.displayOrder as number) || 999) - ((b.displayOrder as number) || 999),
+  );
 });
 
 // Check if the currently logged-in user is the owner of this portfolio

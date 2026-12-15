@@ -86,6 +86,7 @@ public class ProjectMapper {
         dto.setRepoUrl(project.getRepoUrl());
         dto.setLiveUrl(project.getLiveUrl());
         dto.setBlogPostUrl(project.getBlogPostUrl());
+        dto.setFeatured(project.isFeatured());
         dto.setStatus(project.getStatus());
         dto.setStartedAt(project.getStartedAt());
         dto.setEndedAt(project.getEndedAt());
@@ -144,6 +145,7 @@ public class ProjectMapper {
         project.setRepoUrl(request.getRepoUrl());
         project.setLiveUrl(request.getLiveUrl());
         project.setBlogPostUrl(request.getBlogPostUrl());
+        project.setFeatured(Boolean.TRUE.equals(request.getFeatured()));
         project.setStatus(request.getStatus());
         project.setStartedAt(request.getStartedAt());
         project.setEndedAt(request.getEndedAt());
@@ -186,6 +188,7 @@ public class ProjectMapper {
         project.setRepoUrl(dto.getRepoUrl());
         project.setLiveUrl(dto.getLiveUrl());
         project.setBlogPostUrl(dto.getBlogPostUrl());
+        project.setFeatured(dto.isFeatured());
         project.setStatus(dto.getStatus());
         project.setStartedAt(dto.getStartedAt());
         project.setEndedAt(dto.getEndedAt());
@@ -237,6 +240,7 @@ public class ProjectMapper {
         project.setRepoUrl(request.getRepoUrl());
         project.setLiveUrl(request.getLiveUrl());
         project.setBlogPostUrl(request.getBlogPostUrl());
+        project.setFeatured(Boolean.TRUE.equals(request.getFeatured()));
         project.setStatus(request.getStatus());
         project.setStartedAt(request.getStartedAt());
         project.setEndedAt(request.getEndedAt());

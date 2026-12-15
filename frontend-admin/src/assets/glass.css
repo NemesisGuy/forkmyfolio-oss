@@ -254,8 +254,9 @@
 /* --- Glass Dropdown Menu --- */
 .dropdown-menu.glass-dropdown {
   background: var(--glass-bg);
-  backdrop-filter: blur(15px) saturate(180%);
-  -webkit-backdrop-filter: blur(15px) saturate(180%);
+  /* §27g: stronger blur to match the NemesisNet nav (20px). */
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
   border: 1px solid var(--glass-border);
   border-radius: 0.75rem; /* Standard dropdown radius */
   box-shadow: 0 8px 32px var(--glass-shadow);

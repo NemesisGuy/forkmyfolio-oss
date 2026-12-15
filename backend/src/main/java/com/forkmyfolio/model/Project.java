@@ -102,6 +102,14 @@ public class Project {
     @URL(message = "Blog post URL must be a valid URL")
     private String blogPostUrl;
 
+    /**
+     * §27g: featured projects render as full cards on the public projects
+     * page; non-featured projects collapse into the compact link list when
+     * ANY featured project exists (no featured = all cards, legacy behaviour).
+     */
+    @Column(nullable = false)
+    private boolean featured = false;
+
     // --- Attribute groups (§27f, all optional) ---
 
     /** Lifecycle status (PLANNED…ARCHIVED). */

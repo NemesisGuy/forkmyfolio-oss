@@ -78,6 +78,8 @@ export interface Project {
   keyFeatures?: string[];
   visible?: boolean;
   displayOrder?: number;
+  /** §27g: featured projects render as full cards; rest collapse to compact list. */
+  featured?: boolean;
 }
 
 export interface Experience {

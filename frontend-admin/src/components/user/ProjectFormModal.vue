@@ -184,6 +184,14 @@
                 <label class="form-check-label" for="projectVisible">Visible on public
                   portfolio</label>
               </div>
+              <div class="form-check form-switch mt-2">
+                <input id="projectFeatured" v-model="formState.featured" class="form-check-input"
+                       role="switch"
+                       type="checkbox">
+                <label class="form-check-label" for="projectFeatured">Featured project</label>
+                <div class="form-text">Featured projects show as full cards on your public projects page;
+                  the rest collapse into the compact “More projects” list (only applies when at least one project is featured).</div>
+              </div>
             </div>
 
           </form>
@@ -249,6 +257,7 @@ const getInitialFormState = () => ({
   // Phase 7.4 §6: structured key-features bullets (list order = display order)
   keyFeatures: [] as string[],
   visible: true,
+  featured: false,
 });
 const formState = reactive(getInitialFormState());
 
@@ -301,11 +310,25 @@ const submitForm = () => {
   const numOrUndefined = (v: unknown) =>
     v === '' || v === null || v === undefined || (typeof v === 'number' && Number.isNaN(v))
       ? undefined : Number(v);
+  // §27g follow-up: "Not specified" selects/dates submit "" — omit empty
+  // optionals entirely (backend also tolerates "" now, but clean payloads
+  // keep the contract obvious and never send "" to enum/date fields).
+  const textOrUndefined = (v: string) => (v.trim() === '' ? undefined : v.trim());
   emit('save', {
     ...formState,
     keyFeatures: cleanedFeatures,
     testCount: numOrUndefined(formState.testCount),
     coveragePercent: numOrUndefined(formState.coveragePercent),
+    status: textOrUndefined(formState.status),
+    licenseType: textOrUndefined(formState.licenseType),
+    ownershipType: textOrUndefined(formState.ownershipType),
+    licenseUrl: textOrUndefined(formState.licenseUrl),
+    activeUsers: textOrUndefined(formState.activeUsers),
+    performanceNote: textOrUndefined(formState.performanceNote),
+    architectureNote: textOrUndefined(formState.architectureNote),
+    startedAt: textOrUndefined(formState.startedAt),
+    endedAt: textOrUndefined(formState.endedAt),
+    blogPostUrl: textOrUndefined(formState.blogPostUrl),
   });
 };
 

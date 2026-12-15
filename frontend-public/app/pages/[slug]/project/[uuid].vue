@@ -265,12 +265,14 @@ const retryLoad = () => {
           </div>
 
           <!-- §27f Project facts (only attributes the owner set) -->
-          <div v-if="projectFacts.length" class="project-facts mb-4 mx-auto" data-testid="project-facts" style="max-width: 720px;">
+          <div v-if="projectFacts.length" class="project-facts mb-4 text-start w-100" data-testid="project-facts">
             <div class="row small">
-              <div v-for="fact in projectFacts" :key="fact.label" class="col-md-6 mb-1 text-start">
-                <strong>{{ fact.label }}:</strong>
-                <a v-if="fact.href" :href="fact.href" target="_blank" rel="noopener noreferrer">{{ fact.value }}</a>
-                <template v-else>{{ fact.value }}</template>
+              <div v-for="fact in projectFacts" :key="fact.label" class="col-md-6 mb-2">
+                <div class="text-muted text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.04em;">{{ fact.label }}</div>
+                <div class="fw-semibold">
+                  <a v-if="fact.href" :href="fact.href" target="_blank" rel="noopener noreferrer">{{ fact.value }}</a>
+                  <template v-else>{{ fact.value }}</template>
+                </div>
               </div>
             </div>
           </div>

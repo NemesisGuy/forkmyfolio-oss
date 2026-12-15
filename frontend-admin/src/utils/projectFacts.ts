@@ -100,3 +100,18 @@ export function projectFactRows(project: ProjectFactSource): ProjectFactRow[] {
 export function projectStatusLabel(project: ProjectFactSource): string | null {
   return project.status ? prettyEnum(project.status) : null;
 }
+
+/**
+ * §27g featured curation: when ANY project is featured, featured ones render
+ * as full cards and the rest collapse into the compact "More projects" list.
+ * With none featured, everything stays a card (legacy behaviour).
+ */
+export function splitFeaturedProjects<T extends { featured?: boolean | null }>(
+  projects: T[],
+): { featured: T[]; overflow: T[] } {
+  const featured = projects.filter((p) => p.featured);
+  if (featured.length === 0) {
+    return { featured: [...projects], overflow: [] };
+  }
+  return { featured, overflow: projects.filter((p) => !p.featured) };
+}

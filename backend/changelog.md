@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.11] - 2026-12-15
+
+### 🐛 Fixes
+
+- **Project save 400 on staging (empty-string enums).** The project form
+  sent `""` for unset status/license/ownership/date fields, which Jackson
+  rejected for enum/date targets (“Malformed request body”) — editing any
+  project without attributes failed to save. Backend now treats empty
+  strings as null for object/enum/date fields, and the form omits empty
+  optionals entirely.
+- **Project facts grid redesign.** The facts block shrink-wrapped into a
+  narrow centred column and wrapped values mid-token. It is now a
+  full-width, left-aligned label-over-value grid like the rest of the
+  frontend.
+
 ## [1.4.8.10] - 2026-12-15
 
 ### ✨ Features

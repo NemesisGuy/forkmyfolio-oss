@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { firstProjectImage } from '#shared/utils/projectImages';
-import { projectStatusLabel, projectFactRows } from '#shared/utils/projectFacts';
+import { projectStatusLabel, projectFactRows, splitFeaturedProjects } from '#shared/utils/projectFacts';
 
 const route = useRoute();
 const slug = route.params.slug as string;
@@ -26,6 +26,12 @@ const projects = computed(() => {
     (a, b) => (a.displayOrder || 999) - (b.displayOrder || 999)
   );
 });
+
+// §27g: featured curation — featured projects are full cards; the rest
+// collapse into the compact "More projects" list (none featured = all cards).
+const featuredSplit = computed(() => splitFeaturedProjects(projects.value));
+const featuredProjects = computed(() => featuredSplit.value.featured);
+const overflowProjects = computed(() => featuredSplit.value.overflow);
 
 // K2: Additional Projects — compact extras carried additively on the same
 // public aggregate (`additionalProjects`, visible-only from the backend).
@@ -209,7 +215,7 @@ onMounted(async () => {
 
       <div v-else-if="projects && projects.length > 0"
            class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
-        <div v-for="(project, index) in projects" :key="project.uuid"
+        <div v-for="(project, index) in featuredProjects" :key="project.uuid"
              :style="{ 'animation-delay': (index * 0.1) + 0.2 + 's' }"
              class="col animate-fade-in-up">
           <NuxtLink :to="`/${slug}/project/${project.uuid}`"
@@ -294,10 +300,31 @@ onMounted(async () => {
         </div>
       </div>
 
-      <!-- K2: compact Additional Projects list (only when the payload carries any) -->
-      <section v-if="additionalProjects.length > 0" class="additional-projects mt-5 mx-auto" style="max-width: 900px;">
+      <!-- §27g + K2: compact "More projects" list — non-featured full projects
+           (linking to their detail pages) followed by Additional Projects. -->
+      <section v-if="overflowProjects.length > 0 || additionalProjects.length > 0" class="additional-projects mt-5 mx-auto" style="max-width: 900px;" data-testid="more-projects">
         <h2 class="h4 glass-title mb-3 text-center">More projects</h2>
         <ul class="list-group glass-card">
+          <li v-for="project in overflowProjects" :key="'overflow-' + project.uuid"
+              class="list-group-item additional-project-item">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+              <div class="me-auto">
+                <h3 class="h6 mb-1">
+                  <NuxtLink :to="`/${slug}/project/${project.uuid}`">{{ project.title }}</NuxtLink>
+                  <span v-if="projectStatusLabel(project)" class="badge bg-secondary ms-2 align-middle" style="font-size: 0.65rem;">{{ projectStatusLabel(project) }}</span>
+                </h3>
+                <p v-if="project.description" class="small glass-description mb-1">{{ project.description.substring(0, 140) }}{{ project.description.length > 140 ? '…' : '' }}</p>
+                <div v-if="projectFactRows(project).length" class="small text-muted">
+                  {{ projectFactRows(project).map(f => f.value).join(' · ') }}
+                </div>
+              </div>
+              <span class="d-flex gap-3 flex-shrink-0">
+                <a v-if="project.liveUrl" :href="project.liveUrl" target="_blank" rel="noopener noreferrer" class="small">Live</a>
+                <a v-if="project.repoUrl" :href="project.repoUrl" target="_blank" rel="noopener noreferrer" class="small">Repo</a>
+                <a v-if="project.blogPostUrl" :href="project.blogPostUrl" target="_blank" rel="noopener noreferrer" class="small">Write-up</a>
+              </span>
+            </div>
+          </li>
           <li v-for="project in additionalProjects" :key="project.uuid ?? project.name"
               class="list-group-item additional-project-item">
             <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">

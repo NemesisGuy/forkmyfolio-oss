@@ -36,6 +36,9 @@ public class UpdateProjectRequest {
     @Schema(description = "URL to a blog post / article / write-up about the project.", example = "https://example.com/blog/my-project")
     private String blogPostUrl;
 
+    @Schema(description = "Whether this project is featured on the public projects page (§27g).")
+    private Boolean featured;
+
     // §27f attribute groups (all optional).
     private com.forkmyfolio.model.enums.ProjectStatus status;
     private java.time.LocalDate startedAt;

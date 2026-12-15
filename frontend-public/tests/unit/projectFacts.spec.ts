@@ -3,6 +3,7 @@ import {
   projectFactRows,
   projectStatusLabel,
   formatProjectPeriod,
+  splitFeaturedProjects,
 } from '../../shared/utils/projectFacts';
 
 /** §27f: optional project attribute facts — only set fields render rows. */
@@ -33,6 +34,24 @@ describe('projectFacts', () => {
     expect(rows[3]).toEqual({ label: 'License', value: 'MIT', href: 'https://example.com/LICENSE' });
     expect(rows[5].value).toBe('1200 tests');
     expect(rows[6].value).toBe('87%');
+  });
+
+  it('splitFeaturedProjects: none featured = all cards (legacy)', () => {
+    const all = [{ title: 'A' }, { title: 'B', featured: false }];
+    const split = splitFeaturedProjects(all);
+    expect(split.featured.map((p: any) => p.title)).toEqual(['A', 'B']);
+    expect(split.overflow).toEqual([]);
+  });
+
+  it('splitFeaturedProjects: featured subset → cards, rest overflow', () => {
+    const split = splitFeaturedProjects([
+      { title: 'A', featured: true },
+      { title: 'B' },
+      { title: 'C', featured: true },
+      { title: 'D', featured: false },
+    ]);
+    expect(split.featured.map((p: any) => p.title)).toEqual(['A', 'C']);
+    expect(split.overflow.map((p: any) => p.title)).toEqual(['B', 'D']);
   });
 
   it('formats periods with duration', () => {
