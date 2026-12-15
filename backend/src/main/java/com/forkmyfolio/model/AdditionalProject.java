@@ -105,6 +105,10 @@ public class AdditionalProject {
     @Column(length = 512)
     private String architectureNote;
 
+    /** §27h: comma-joined ArchitectureStyle names (multi-valued style classification). */
+    @Column(length = 255)
+    private String architectureStyles;
+
     @Column(name = "display_order", nullable = false)
     private Integer displayOrder = 0;
 

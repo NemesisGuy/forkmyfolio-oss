@@ -30,6 +30,7 @@ export interface AdditionalProject {
   coveragePercent?: number;
   performanceNote?: string;
   architectureNote?: string;
+  architectureStyles?: string[];
   displayOrder: number;
   visible: boolean;
 }
@@ -52,6 +53,7 @@ export interface CreateAdditionalProjectRequest {
   coveragePercent?: number;
   performanceNote?: string;
   architectureNote?: string;
+  architectureStyles?: string[];
   displayOrder?: number;
   visible?: boolean;
 }

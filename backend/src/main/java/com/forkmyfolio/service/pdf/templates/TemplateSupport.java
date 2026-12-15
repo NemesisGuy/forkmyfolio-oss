@@ -1123,6 +1123,10 @@ public final class TemplateSupport {
         if (proj.getPerformanceNote() != null && !proj.getPerformanceNote().isBlank()) {
             parts.add(proj.getPerformanceNote().trim());
         }
+        String styles = prettyStyles(proj.getArchitectureStyles());
+        if (styles != null) {
+            parts.add(styles);
+        }
         if (proj.getArchitectureNote() != null && !proj.getArchitectureNote().isBlank()) {
             parts.add(proj.getArchitectureNote().trim());
         }
@@ -1156,10 +1160,29 @@ public final class TemplateSupport {
         if (proj.getPerformanceNote() != null && !proj.getPerformanceNote().isBlank()) {
             parts.add(proj.getPerformanceNote().trim());
         }
+        String additionalStyles = prettyStyles(proj.getArchitectureStyles());
+        if (additionalStyles != null) {
+            parts.add(additionalStyles);
+        }
         if (proj.getArchitectureNote() != null && !proj.getArchitectureNote().isBlank()) {
             parts.add(proj.getArchitectureNote().trim());
         }
         return parts.isEmpty() ? null : String.join(" · ", parts);
+    }
+
+    /** §27h: comma-joined style names → pretty labels joined by ", ", or null. */
+    static String prettyStyles(String csv) {
+        if (csv == null || csv.isBlank()) {
+            return null;
+        }
+        java.util.List<String> labels = new java.util.ArrayList<>();
+        for (String part : csv.split(",")) {
+            String trimmed = part.trim();
+            if (!trimmed.isEmpty()) {
+                labels.add(prettyEnum(trimmed));
+            }
+        }
+        return labels.isEmpty() ? null : String.join(", ", labels);
     }
 
     static String formatPeriod(java.time.LocalDate start, java.time.LocalDate end) {
@@ -1182,6 +1205,11 @@ public final class TemplateSupport {
             case "GPL_V3" -> "GPL-3.0";
             case "BSD" -> "BSD";
             case "ISC" -> "ISC";
+            case "CLIENT_SERVER" -> "Client-server";
+            case "SERVICE_ORIENTED" -> "Service-oriented";
+            case "EVENT_DRIVEN" -> "Event-driven";
+            case "ASYNC" -> "Async";
+            case "REALTIME" -> "Real-time";
             default -> {
                 String compact = name.replace('_', ' ');
                 yield compact.isEmpty() ? compact

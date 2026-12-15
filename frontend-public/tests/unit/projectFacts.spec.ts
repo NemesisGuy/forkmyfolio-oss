@@ -54,6 +54,16 @@ describe('projectFacts', () => {
     expect(split.overflow.map((p: any) => p.title)).toEqual(['B', 'D']);
   });
 
+  it('architecture row combines styles + note (§27h)', () => {
+    const rows = projectFactRows({
+      architectureStyles: ['MODULAR_MONOLITH', 'EVENT_DRIVEN', 'ASYNC', 'KUBERNETES'],
+      architectureNote: 'Spring Boot + PostgreSQL',
+    });
+    expect(rows).toEqual([
+      { label: 'Architecture', value: 'Modular monolith, Event-driven, Async processing, Kubernetes · Spring Boot + PostgreSQL' },
+    ]);
+  });
+
   it('formats periods with duration', () => {
     const now = new Date('2026-12-15T00:00:00');
     expect(formatProjectPeriod('2024-03-01', '2025-06-15', now)).toBe('Mar 2024 – Jun 2025 (1y 3m)');

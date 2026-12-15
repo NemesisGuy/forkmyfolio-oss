@@ -43,6 +43,7 @@ public class AdditionalProjectMapper {
         dto.setCoveragePercent(project.getCoveragePercent());
         dto.setPerformanceNote(project.getPerformanceNote());
         dto.setArchitectureNote(project.getArchitectureNote());
+        dto.setArchitectureStyles(parseArchitectureStyles(project.getArchitectureStyles()));
         dto.setDisplayOrder(project.getDisplayOrder());
         dto.setVisible(project.isVisible());
         return dto;
@@ -77,6 +78,7 @@ public class AdditionalProjectMapper {
         project.setCoveragePercent(request.getCoveragePercent());
         project.setPerformanceNote(request.getPerformanceNote());
         project.setArchitectureNote(request.getArchitectureNote());
+        project.setArchitectureStyles(joinArchitectureStyles(request.getArchitectureStyles()));
         project.setVisible(request.isVisible());
         project.setDisplayOrder(request.getDisplayOrder() == null ? 0 : request.getDisplayOrder());
         return project;
@@ -104,6 +106,7 @@ public class AdditionalProjectMapper {
         project.setCoveragePercent(request.getCoveragePercent());
         project.setPerformanceNote(request.getPerformanceNote());
         project.setArchitectureNote(request.getArchitectureNote());
+        project.setArchitectureStyles(joinArchitectureStyles(request.getArchitectureStyles()));
         project.setVisible(Boolean.TRUE.equals(request.getVisible()));
         project.setDisplayOrder(request.getDisplayOrder() == null ? 0 : request.getDisplayOrder());
         return project;
@@ -137,8 +140,37 @@ public class AdditionalProjectMapper {
         project.setCoveragePercent(dto.getCoveragePercent());
         project.setPerformanceNote(dto.getPerformanceNote());
         project.setArchitectureNote(dto.getArchitectureNote());
+        project.setArchitectureStyles(joinArchitectureStyles(dto.getArchitectureStyles()));
         project.setDisplayOrder(dto.getDisplayOrder() == null ? 0 : dto.getDisplayOrder());
         project.setVisible(dto.isVisible());
         return project;
+    }
+
+    // §27h: architecture styles persist comma-joined; the API carries a list.
+    static java.util.List<com.forkmyfolio.model.enums.ArchitectureStyle> parseArchitectureStyles(String csv) {
+        if (csv == null || csv.isBlank()) {
+            return java.util.List.of();
+        }
+        java.util.List<com.forkmyfolio.model.enums.ArchitectureStyle> out = new java.util.ArrayList<>();
+        for (String part : csv.split(",")) {
+            String trimmed = part.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            try {
+                out.add(com.forkmyfolio.model.enums.ArchitectureStyle.valueOf(trimmed));
+            } catch (IllegalArgumentException ignored) {
+                // Unknown legacy token — skip rather than fail the whole mapping.
+            }
+        }
+        return out;
+    }
+
+    static String joinArchitectureStyles(java.util.List<com.forkmyfolio.model.enums.ArchitectureStyle> styles) {
+        if (styles == null || styles.isEmpty()) {
+            return null;
+        }
+        return styles.stream().filter(java.util.Objects::nonNull).map(Enum::name)
+                .collect(java.util.stream.Collectors.joining(","));
     }
 }

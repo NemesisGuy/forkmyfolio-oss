@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.12] - 2026-12-15
+
+### ✨ Features
+
+- **Architectural styles on projects (Flyway V21).** Multi-valued style
+  classification — Monolith, Modular monolith, Microservices, Distributed
+  systems, Layered, Clean/Hexagonal architecture, Event-driven, Async,
+  Real-time, Serverless, Service-oriented, Client-server, Kubernetes —
+  deliberately distinct from the tech-stack skills. Tick all that apply in
+  both project forms; detail pages show them in the Architecture facts row
+  (styles + optional note), exports and backups carry them.
+
 ## [1.4.8.11] - 2026-12-15
 
 ### ✨ Features

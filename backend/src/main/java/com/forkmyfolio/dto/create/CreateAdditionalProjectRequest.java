@@ -64,6 +64,9 @@ public class CreateAdditionalProjectRequest {
     @Size(max = 512, message = "Architecture note must be at most 512 characters")
     private String architectureNote;
 
+    /** §27h: architectural styles (multi-valued; null/empty = unspecified). */
+    private java.util.List<com.forkmyfolio.model.enums.ArchitectureStyle> architectureStyles;
+
 
     @Schema(description = "Controls the visibility of this entry on the public portfolio and in exports.", defaultValue = "true")
     private boolean visible = true;

@@ -113,6 +113,7 @@ public class ProjectServiceImpl implements ProjectService {
         existingProject.setCoveragePercent(projectWithUpdates.getCoveragePercent());
         existingProject.setPerformanceNote(projectWithUpdates.getPerformanceNote());
         existingProject.setArchitectureNote(projectWithUpdates.getArchitectureNote());
+        existingProject.setArchitectureStyles(projectWithUpdates.getArchitectureStyles());
         existingProject.setVisible(projectWithUpdates.isVisible());
         existingProject.setDisplayOrder(projectWithUpdates.getDisplayOrder());
 

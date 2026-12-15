@@ -152,6 +152,10 @@ public class Project {
     @Size(max = 512)
     private String architectureNote;
 
+    /** §27h: comma-joined ArchitectureStyle names (multi-valued style classification). */
+    @Size(max = 255)
+    private String architectureStyles;
+
     /**
      * URL to an image representing the project.
      * Must be a valid URL format.

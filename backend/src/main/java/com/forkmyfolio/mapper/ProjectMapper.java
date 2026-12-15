@@ -98,6 +98,7 @@ public class ProjectMapper {
         dto.setCoveragePercent(project.getCoveragePercent());
         dto.setPerformanceNote(project.getPerformanceNote());
         dto.setArchitectureNote(project.getArchitectureNote());
+        dto.setArchitectureStyles(parseArchitectureStyles(project.getArchitectureStyles()));
         dto.setImageUrl(project.getImageUrl());
         dto.setMediaUrl(project.getMediaUrl());
         dto.setVisible(project.isVisible());
@@ -157,6 +158,7 @@ public class ProjectMapper {
         project.setCoveragePercent(request.getCoveragePercent());
         project.setPerformanceNote(request.getPerformanceNote());
         project.setArchitectureNote(request.getArchitectureNote());
+        project.setArchitectureStyles(joinArchitectureStyles(request.getArchitectureStyles()));
         project.setImageUrl(request.getImageUrl());
         project.setMediaUrl(request.getMediaUrl());
         project.setVisible(request.isVisible());
@@ -200,6 +202,7 @@ public class ProjectMapper {
         project.setCoveragePercent(dto.getCoveragePercent());
         project.setPerformanceNote(dto.getPerformanceNote());
         project.setArchitectureNote(dto.getArchitectureNote());
+        project.setArchitectureStyles(joinArchitectureStyles(dto.getArchitectureStyles()));
         project.setImageUrl(dto.getImageUrl());
         project.setMediaUrl(dto.getMediaUrl());
         project.setVisible(dto.isVisible());
@@ -252,6 +255,7 @@ public class ProjectMapper {
         project.setCoveragePercent(request.getCoveragePercent());
         project.setPerformanceNote(request.getPerformanceNote());
         project.setArchitectureNote(request.getArchitectureNote());
+        project.setArchitectureStyles(joinArchitectureStyles(request.getArchitectureStyles()));
         project.setImageUrl(request.getImageUrl());
         project.setMediaUrl(request.getMediaUrl());
         project.setVisible(request.getVisible());
@@ -260,5 +264,33 @@ public class ProjectMapper {
         // List<String> (controller passes the list explicitly) so that a null
         // request field stays distinguishable from an empty list.
         return project;
+    }
+
+    // §27h: architecture styles persist comma-joined; the API carries a list.
+    static java.util.List<com.forkmyfolio.model.enums.ArchitectureStyle> parseArchitectureStyles(String csv) {
+        if (csv == null || csv.isBlank()) {
+            return java.util.List.of();
+        }
+        java.util.List<com.forkmyfolio.model.enums.ArchitectureStyle> out = new java.util.ArrayList<>();
+        for (String part : csv.split(",")) {
+            String trimmed = part.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            try {
+                out.add(com.forkmyfolio.model.enums.ArchitectureStyle.valueOf(trimmed));
+            } catch (IllegalArgumentException ignored) {
+                // Unknown legacy token — skip rather than fail the whole mapping.
+            }
+        }
+        return out;
+    }
+
+    static String joinArchitectureStyles(java.util.List<com.forkmyfolio.model.enums.ArchitectureStyle> styles) {
+        if (styles == null || styles.isEmpty()) {
+            return null;
+        }
+        return styles.stream().filter(java.util.Objects::nonNull).map(Enum::name)
+                .collect(java.util.stream.Collectors.joining(","));
     }
 }

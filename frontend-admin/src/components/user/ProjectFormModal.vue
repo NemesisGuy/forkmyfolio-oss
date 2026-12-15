@@ -133,6 +133,17 @@
               <input id="projectArchitectureNote" v-model="formState.architectureNote" class="form-control"
                      placeholder="e.g. Spring Boot + PostgreSQL + Redis" type="text">
             </div>
+            <div class="col-12">
+              <label class="form-label">Architecture styles</label>
+              <div class="d-flex flex-wrap gap-3">
+                <div v-for="option in ARCHITECTURE_STYLE_OPTIONS" :key="option.value" class="form-check">
+                  <input :id="`project-arch-${option.value}`" v-model="formState.architectureStyles"
+                         class="form-check-input" type="checkbox" :value="option.value">
+                  <label class="form-check-label" :for="`project-arch-${option.value}`">{{ option.label }}</label>
+                </div>
+              </div>
+              <div class="form-text">How the system is structured (not the tech stack — tick all that apply).</div>
+            </div>
 
             <!-- Key Features (Phase 7.4 §6): ordered structured bullets -->
             <div class="col-12">
@@ -213,6 +224,7 @@ import {Modal} from 'bootstrap';
 // REFACTOR: Import the reusable SkillTagInput component.
 import SkillTagInput from '@/components/user/SkillTagInput.vue';
 import type { Skill } from '@/types';
+import { ARCHITECTURE_STYLE_OPTIONS } from '@/utils/projectFacts';
 
 // --- Props and Emits ---
 const props = defineProps({
@@ -250,6 +262,7 @@ const getInitialFormState = () => ({
   coveragePercent: null as number | null,
   performanceNote: '',
   architectureNote: '',
+  architectureStyles: [] as string[],
   imageUrl: '',
   mediaUrl: '',
   displayOrder: 100,

@@ -100,6 +100,7 @@ describe('UserAdditionalProjectsPage.vue (K2)', () => {
     await wrapper.find('#additional-project-live-url').setValue('https://example.com/new');
     await wrapper.find('#additional-project-repo-url').setValue('https://github.com/example/new');
     await wrapper.find('#additional-project-blog-url').setValue('https://blog.example.com/new');
+    await wrapper.find('#additional-project-arch-EVENT_DRIVEN').setValue(true);
     await wrapper.find('#additional-project-display-order').setValue('5');
     // Visible switch defaults on for a new entry.
     expect((wrapper.find('#additional-project-visible').element as HTMLInputElement).checked).toBe(true);
@@ -115,6 +116,7 @@ describe('UserAdditionalProjectsPage.vue (K2)', () => {
       liveUrl: 'https://example.com/new',
       repoUrl: 'https://github.com/example/new',
       blogPostUrl: 'https://blog.example.com/new',
+      architectureStyles: ['EVENT_DRIVEN'],
       displayOrder: 5,
       visible: true,
     });

@@ -15,6 +15,7 @@ export interface ProjectFactSource {
   coveragePercent?: number | null;
   performanceNote?: string | null;
   architectureNote?: string | null;
+  architectureStyles?: string[] | null;
 }
 
 export interface ProjectFactRow {
@@ -76,6 +77,30 @@ export function formatProjectPeriod(startedAt?: string | null, endedAt?: string 
   return base;
 }
 
+const ARCHITECTURE_STYLE_LABELS: Record<string, string> = {
+  MONOLITH: 'Monolith',
+  MODULAR_MONOLITH: 'Modular monolith',
+  MICROSERVICES: 'Microservices',
+  DISTRIBUTED_SYSTEMS: 'Distributed systems',
+  LAYERED: 'Layered architecture',
+  CLEAN_ARCHITECTURE: 'Clean architecture',
+  HEXAGONAL: 'Hexagonal architecture',
+  EVENT_DRIVEN: 'Event-driven',
+  ASYNC: 'Async processing',
+  REALTIME: 'Real-time',
+  SERVERLESS: 'Serverless',
+  SERVICE_ORIENTED: 'Service-oriented (SOA)',
+  CLIENT_SERVER: 'Client-server',
+  KUBERNETES: 'Kubernetes',
+};
+
+export const ARCHITECTURE_STYLE_OPTIONS: Array<{ value: string; label: string }> =
+  Object.entries(ARCHITECTURE_STYLE_LABELS).map(([value, label]) => ({ value, label }));
+
+export function architectureStyleLabel(style: string): string {
+  return ARCHITECTURE_STYLE_LABELS[style] ?? prettyEnum(style);
+}
+
 export function projectFactRows(project: ProjectFactSource): ProjectFactRow[] {
   const rows: ProjectFactRow[] = [];
   if (project.status) rows.push({ label: 'Status', value: prettyEnum(project.status) });
@@ -93,7 +118,13 @@ export function projectFactRows(project: ProjectFactSource): ProjectFactRow[] {
   if (project.testCount != null) rows.push({ label: 'Tests', value: `${project.testCount} tests` });
   if (project.coveragePercent != null) rows.push({ label: 'Coverage', value: `${project.coveragePercent}%` });
   if (project.performanceNote?.trim()) rows.push({ label: 'Performance', value: project.performanceNote.trim() });
-  if (project.architectureNote?.trim()) rows.push({ label: 'Architecture', value: project.architectureNote.trim() });
+  const styleLabels = (project.architectureStyles ?? [])
+    .map((s) => ARCHITECTURE_STYLE_LABELS[s] ?? prettyEnum(s))
+    .filter(Boolean);
+  const archParts: string[] = [];
+  if (styleLabels.length) archParts.push(styleLabels.join(', '));
+  if (project.architectureNote?.trim()) archParts.push(project.architectureNote.trim());
+  if (archParts.length) rows.push({ label: 'Architecture', value: archParts.join(' · ') });
   return rows;
 }
 

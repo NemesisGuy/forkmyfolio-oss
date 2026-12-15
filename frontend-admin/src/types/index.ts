@@ -73,6 +73,8 @@ export interface Project {
   coveragePercent?: number;
   performanceNote?: string;
   architectureNote?: string;
+  /** §27h: architectural styles (multi-valued), e.g. MODULAR_MONOLITH, KUBERNETES. */
+  architectureStyles?: string[];
   skills: Skill[] | string[];
   /** Phase 7.4 §6: structured key-features bullets, in display order. */
   keyFeatures?: string[];

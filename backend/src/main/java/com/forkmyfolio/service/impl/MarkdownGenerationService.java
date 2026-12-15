@@ -294,7 +294,14 @@ public class MarkdownGenerationService {
         if (proj.getPerformanceNote() != null && !proj.getPerformanceNote().isBlank()) {
             md.append("- **Performance:** ").append(proj.getPerformanceNote().trim()).append("\n");
         }
-        if (proj.getArchitectureNote() != null && !proj.getArchitectureNote().isBlank()) {
+        String archStyles = prettyStyleLabels(proj.getArchitectureStyles());
+        if (archStyles != null) {
+            md.append("- **Architecture:** ").append(archStyles);
+            if (proj.getArchitectureNote() != null && !proj.getArchitectureNote().isBlank()) {
+                md.append(" — ").append(proj.getArchitectureNote().trim());
+            }
+            md.append("\n");
+        } else if (proj.getArchitectureNote() != null && !proj.getArchitectureNote().isBlank()) {
             md.append("- **Architecture:** ").append(proj.getArchitectureNote().trim()).append("\n");
         }
         // Phase 7.4 (§6): structured key features (display order preserved);
@@ -381,6 +388,10 @@ public class MarkdownGenerationService {
         if (project.getPerformanceNote() != null && !project.getPerformanceNote().isBlank()) {
             parts.add(project.getPerformanceNote().trim());
         }
+        String addlStyles = prettyStyleLabels(project.getArchitectureStyles());
+        if (addlStyles != null) {
+            parts.add(addlStyles);
+        }
         if (project.getArchitectureNote() != null && !project.getArchitectureNote().isBlank()) {
             parts.add(project.getArchitectureNote().trim());
         }
@@ -399,6 +410,21 @@ public class MarkdownGenerationService {
         return start != null ? start.format(fmt) + " – Present" : "Until " + end.format(fmt);
     }
 
+    /** §27h: comma-joined style names → pretty labels joined by ", ", or null. */
+    static String prettyStyleLabels(String csv) {
+        if (csv == null || csv.isBlank()) {
+            return null;
+        }
+        java.util.List<String> labels = new java.util.ArrayList<>();
+        for (String part : csv.split(",")) {
+            String trimmed = part.trim();
+            if (!trimmed.isEmpty()) {
+                labels.add(prettyEnumName(trimmed));
+            }
+        }
+        return labels.isEmpty() ? null : String.join(", ", labels);
+    }
+
     static String prettyEnumName(String name) {
         // Acronym licenses must not become "Mit"/"Bsd".
         return switch (name) {
@@ -407,6 +433,11 @@ public class MarkdownGenerationService {
             case "GPL_V3" -> "GPL-3.0";
             case "BSD" -> "BSD";
             case "ISC" -> "ISC";
+            case "CLIENT_SERVER" -> "Client-server";
+            case "SERVICE_ORIENTED" -> "Service-oriented";
+            case "EVENT_DRIVEN" -> "Event-driven";
+            case "ASYNC" -> "Async";
+            case "REALTIME" -> "Real-time";
             default -> {
                 String compact = name.replace('_', ' ');
                 yield compact.isEmpty() ? compact

@@ -94,6 +94,18 @@ describe('ProjectFormModal key features (Phase 7.4 §6)', () => {
     expect(payload.coveragePercent).toBeUndefined();
   });
 
+  // §27h: architecture style checkboxes round-trip into the save payload.
+  it('architecture style checkboxes are saved in the payload', async () => {
+    const wrapper = mountModal();
+    await openForEdit(wrapper, baseProject);
+    await wrapper.find('#project-arch-MICROSERVICES').setValue(true);
+    await wrapper.find('#project-arch-KUBERNETES').setValue(true);
+    await saveButton(wrapper)!.trigger('click');
+
+    const payload = wrapper.emitted('save')![0][0] as Record<string, unknown>;
+    expect(payload.architectureStyles).toEqual(expect.arrayContaining(['MICROSERVICES', 'KUBERNETES']));
+  });
+
   it('shows the empty-state hint for projects without key features', async () => {
     const wrapper = mountModal();
     await openForEdit(wrapper, { ...baseProject, keyFeatures: [] });

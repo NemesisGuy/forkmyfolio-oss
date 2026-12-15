@@ -62,6 +62,9 @@ public class CreateProjectRequest {
     @Size(max = 512, message = "Architecture note must be at most 512 characters")
     private String architectureNote;
 
+    /** §27h: architectural styles (multi-valued; null/empty = unspecified). */
+    private java.util.List<com.forkmyfolio.model.enums.ArchitectureStyle> architectureStyles;
+
 
     @URL(message = "Image URL must be a valid URL")
     private String imageUrl;

@@ -78,6 +78,7 @@ public class AdditionalProjectServiceImpl implements AdditionalProjectService {
         existing.setCoveragePercent(projectWithUpdates.getCoveragePercent());
         existing.setPerformanceNote(projectWithUpdates.getPerformanceNote());
         existing.setArchitectureNote(projectWithUpdates.getArchitectureNote());
+        existing.setArchitectureStyles(projectWithUpdates.getArchitectureStyles());
         existing.setVisible(projectWithUpdates.isVisible());
         if (projectWithUpdates.getDisplayOrder() != null) {
             existing.setDisplayOrder(projectWithUpdates.getDisplayOrder());

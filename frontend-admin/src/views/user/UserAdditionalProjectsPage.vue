@@ -146,6 +146,17 @@
                 <input id="additional-project-architecture" v-model="form.architectureNote" class="form-control"
                        placeholder="e.g. Spring Boot + PostgreSQL + Redis" type="text">
               </div>
+              <div class="col-12">
+                <label class="form-label">Architecture styles</label>
+                <div class="d-flex flex-wrap gap-3">
+                  <div v-for="option in ARCHITECTURE_STYLE_OPTIONS" :key="option.value" class="form-check">
+                    <input :id="`additional-project-arch-${option.value}`" v-model="form.architectureStyles"
+                           class="form-check-input" type="checkbox" :value="option.value">
+                    <label class="form-check-label" :for="`additional-project-arch-${option.value}`">{{ option.label }}</label>
+                  </div>
+                </div>
+                <div class="form-text">How the system is structured (not the tech stack — tick all that apply).</div>
+              </div>
               <div class="col-md-6">
                 <label class="form-label" for="additional-project-display-order">Display order</label>
                 <input id="additional-project-display-order" v-model.number="form.displayOrder"
@@ -243,6 +254,7 @@ import {
   type AdditionalProject,
   type CreateAdditionalProjectRequest,
 } from '@/services/api/additionalProjects.api';
+import { ARCHITECTURE_STYLE_OPTIONS } from '@/utils/projectFacts';
 import { usePublicPortfolioStore } from '@/stores/publicPortfolioStore.js';
 import { authService } from '@/services/authService.js';
 import LoadingModal from '@/components/common/modals/LoadingModal.vue';
@@ -273,6 +285,7 @@ interface AdditionalProjectForm {
   coveragePercent: string;
   performanceNote: string;
   architectureNote: string;
+  architectureStyles: string[];
   displayOrder: number;
   visible: boolean;
 }
@@ -305,6 +318,7 @@ const form = reactive<AdditionalProjectForm>({
   coveragePercent: '',
   performanceNote: '',
   architectureNote: '',
+  architectureStyles: [],
   displayOrder: 0,
   visible: true,
 });
@@ -348,6 +362,7 @@ const buildPayload = (values: AdditionalProjectForm): CreateAdditionalProjectReq
   coveragePercent: numericOrUndefined(values.coveragePercent),
   performanceNote: omitBlank(values.performanceNote),
   architectureNote: omitBlank(values.architectureNote),
+  architectureStyles: values.architectureStyles?.length ? values.architectureStyles : undefined,
   displayOrder: values.displayOrder,
   visible: values.visible,
 });
@@ -371,6 +386,7 @@ const resetForm = () => {
   form.coveragePercent = '';
   form.performanceNote = '';
   form.architectureNote = '';
+  form.architectureStyles = [];
   // New entries append after the current list by default.
   form.displayOrder = additionalProjects.value.length;
   form.visible = true;
@@ -399,6 +415,7 @@ const openEditForm = (project: AdditionalProjectWithLoading) => {
   form.coveragePercent = project.coveragePercent != null ? String(project.coveragePercent) : '';
   form.performanceNote = project.performanceNote || '';
   form.architectureNote = project.architectureNote || '';
+  form.architectureStyles = project.architectureStyles ? [...project.architectureStyles] : [];
   form.displayOrder = project.displayOrder ?? 0;
   form.visible = project.visible ?? false;
 };
@@ -477,6 +494,7 @@ const handleVisibilityToggle = async (project: AdditionalProjectWithLoading) => 
       coveragePercent: project.coveragePercent != null ? String(project.coveragePercent) : '',
       performanceNote: project.performanceNote || '',
       architectureNote: project.architectureNote || '',
+      architectureStyles: project.architectureStyles ? [...project.architectureStyles] : [],
       displayOrder: project.displayOrder ?? 0,
       visible: project.visible,
     }));

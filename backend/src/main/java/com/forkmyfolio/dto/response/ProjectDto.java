@@ -50,6 +50,9 @@ public class ProjectDto {
     private String performanceNote;
     private String architectureNote;
 
+    /** §27h: architectural styles (multi-valued; null/empty = unspecified). */
+    private java.util.List<com.forkmyfolio.model.enums.ArchitectureStyle> architectureStyles;
+
 
     @Schema(description = "URL to an image representing the project.", example = "https://cdn.images.com/my-awesome-app.png")
     private String imageUrl;

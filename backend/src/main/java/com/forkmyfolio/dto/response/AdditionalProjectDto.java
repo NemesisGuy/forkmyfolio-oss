@@ -47,6 +47,9 @@ public class AdditionalProjectDto {
     private String performanceNote;
     private String architectureNote;
 
+    /** §27h: architectural styles (multi-valued; null/empty = unspecified). */
+    private java.util.List<com.forkmyfolio.model.enums.ArchitectureStyle> architectureStyles;
+
 
     @Schema(description = "The order in which to display this entry.")
     private Integer displayOrder;
