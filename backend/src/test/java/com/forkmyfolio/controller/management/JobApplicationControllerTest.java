@@ -212,7 +212,9 @@ class JobApplicationControllerTest {
                 ReflectionTestUtils.setField(note, "uuid", UUID.randomUUID());
                 ReflectionTestUtils.setField(note, "content", content);
 
-                given(jobApplicationService.addNote(eq(appUuid), eq(content), eq(mockUser)))
+                // §27d: JSON body {content, category}; service overload carries the category.
+                given(jobApplicationService.addNote(eq(appUuid), eq(content),
+                                eq(com.forkmyfolio.model.enums.NoteCategory.INTERVIEW), eq(mockUser)))
                                 .willReturn(note);
 
                 com.forkmyfolio.dto.response.JobApplicationNoteDto dto = new com.forkmyfolio.dto.response.JobApplicationNoteDto();
@@ -221,9 +223,10 @@ class JobApplicationControllerTest {
 
                 mockMvc.perform(post("/api/v1/me/job-applications/{uuid}/notes", appUuid)
                                 .with(csrf())
-                                .content(content))
-                                .andExpect(status().isCreated());
-                // If I were to assert content, it would be $.data.content
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"content\":\"" + content + "\",\"category\":\"INTERVIEW\"}"))
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.data.content").value(content));
         }
 
         /**

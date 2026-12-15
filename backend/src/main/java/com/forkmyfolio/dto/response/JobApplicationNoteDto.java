@@ -1,5 +1,6 @@
 package com.forkmyfolio.dto.response;
 
+import com.forkmyfolio.model.enums.NoteCategory;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -18,4 +19,7 @@ public class JobApplicationNoteDto {
 
     @Schema(description = "The timestamp when the note was created.")
     private LocalDateTime createdAt;
+
+    @Schema(description = "Note category: GENERAL, FEEDBACK, REJECTION or INTERVIEW (§27d).")
+    private NoteCategory category;
 }

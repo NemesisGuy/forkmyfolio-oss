@@ -195,10 +195,14 @@ export const STATUS_META: Record<ApplicationStatus, { label: string; badge: stri
   ACCEPTED: { label: 'Accepted (legacy)', badge: 'bg-success', legacy: true },
 };
 
+/** §27d: structured note purposes — general notes vs company feedback. */
+export type NoteCategory = 'GENERAL' | 'FEEDBACK' | 'REJECTION' | 'INTERVIEW';
+
 export interface JobApplicationNote {
   uuid: string;
   content: string;
   createdAt: string;
+  category?: NoteCategory;
 }
 
 export interface JobApplication {

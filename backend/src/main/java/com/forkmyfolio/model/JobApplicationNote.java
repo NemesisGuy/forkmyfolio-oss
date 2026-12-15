@@ -1,5 +1,6 @@
 package com.forkmyfolio.model;
 
+import com.forkmyfolio.model.enums.NoteCategory;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -41,6 +42,12 @@ public class JobApplicationNote {
     @Size(min = 1, max = 2000, message = "Note content must be between 1 and 2000 characters")
     @Column(columnDefinition = "TEXT", nullable = false)
     private String content;
+
+    /** Structured purpose of the note (§27d): general, company feedback, rejection reason, interview debrief. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 32)
+    @Builder.Default
+    private NoteCategory category = NoteCategory.GENERAL;
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)

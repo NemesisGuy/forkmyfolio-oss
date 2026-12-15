@@ -167,10 +167,18 @@ public class JobApplicationServiceImpl implements JobApplicationService {
     @Override
     @Transactional
     public JobApplicationNote addNote(UUID applicationUuid, String content, User owner) {
+        return addNote(applicationUuid, content, null, owner);
+    }
+
+    @Override
+    @Transactional
+    public JobApplicationNote addNote(UUID applicationUuid, String content,
+                                      com.forkmyfolio.model.enums.NoteCategory category, User owner) {
         JobApplication application = getApplicationByUuid(applicationUuid, owner);
 
         JobApplicationNote note = JobApplicationNote.builder()
                 .content(content)
+                .category(category != null ? category : com.forkmyfolio.model.enums.NoteCategory.GENERAL)
                 .jobApplication(application)
                 .build();
 

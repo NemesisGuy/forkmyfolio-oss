@@ -83,6 +83,7 @@ public class JobApplicationMapper {
         dto.setUuid(note.getUuid());
         dto.setContent(note.getContent());
         dto.setCreatedAt(note.getCreatedAt());
+        dto.setCategory(note.getCategory());
         return dto;
     }
 

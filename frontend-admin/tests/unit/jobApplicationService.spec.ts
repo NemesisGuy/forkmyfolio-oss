@@ -84,7 +84,7 @@ describe('JobApplicationService', () => {
 
     expect(fetchWithAuth).toHaveBeenCalledWith(`${BASE_URL}/app-1/notes`, {
       method: 'POST',
-      body: content,
+      body: { content, category: 'GENERAL' },
     });
     expect(result).toEqual(mockResponse);
   });

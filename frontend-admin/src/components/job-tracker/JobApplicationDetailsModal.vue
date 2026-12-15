@@ -1,9 +1,17 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue';
 import { jobApplicationService } from '@/services/jobApplicationService';
-import type { JobApplication } from '@/types';
+import type { JobApplication, NoteCategory } from '@/types';
 import { STATUS_META } from '@/types';
-import { MapPin, FileText, XCircle, Send, ExternalLink, CalendarClock, AlarmClock } from 'lucide-vue-next';
+import { MapPin, FileText, XCircle, Send, ExternalLink, CalendarClock, AlarmClock, MessageSquareQuote } from 'lucide-vue-next';
+
+// §27d: structured company feedback (interview debriefs, rejection reasons)
+// lives in categorized notes, separate from general notes.
+const FEEDBACK_CATEGORY_META: Record<string, { label: string; badge: string }> = {
+  FEEDBACK: { label: 'Company feedback', badge: 'bg-info text-dark' },
+  INTERVIEW: { label: 'Interview feedback', badge: 'bg-primary' },
+  REJECTION: { label: 'Rejection reason', badge: 'bg-danger' },
+};
 
 const props = defineProps<{
   modelValue: boolean;
@@ -18,13 +26,14 @@ const application = ref<JobApplication | null>(null);
 const loading = ref(false);
 const newNoteContent = ref('');
 const submittingNote = ref(false);
+const newFeedbackContent = ref('');
+const newFeedbackCategory = ref<NoteCategory>('FEEDBACK');
+const submittingFeedback = ref(false);
 
-watch(() => props.modelValue, async (newVal) => {
-  if (newVal && props.applicationUuid) {
-    await loadDetails(props.applicationUuid);
-    newNoteContent.value = '';
-  }
-});
+const feedbackNotes = computed(() =>
+  (application.value?.notes ?? []).filter(n => (n.category ?? 'GENERAL') !== 'GENERAL'));
+const generalNotes = computed(() =>
+  (application.value?.notes ?? []).filter(n => (n.category ?? 'GENERAL') === 'GENERAL'));
 
 const loadDetails = async (uuid: string) => {
   loading.value = true;
@@ -37,6 +46,16 @@ const loadDetails = async (uuid: string) => {
     loading.value = false;
   }
 };
+
+// immediate:true so a modal mounted already-open (remounts, tests) loads too;
+// the guard skips the closed case. Declared AFTER loadDetails (TDZ-safe).
+watch(() => props.modelValue, async (newVal) => {
+  if (newVal && props.applicationUuid) {
+    await loadDetails(props.applicationUuid);
+    newNoteContent.value = '';
+    newFeedbackContent.value = '';
+  }
+}, { immediate: true });
 
 const closeModal = () => {
   emit('update:modelValue', false);
@@ -64,6 +83,27 @@ const addNote = async () => {
     alert('Failed to add note.');
   } finally {
     submittingNote.value = false;
+  }
+};
+
+const addFeedback = async () => {
+  if (!application.value || !newFeedbackContent.value.trim()) return;
+
+  submittingFeedback.value = true;
+  try {
+    const addedNote = await jobApplicationService.addNote(
+      application.value.uuid, newFeedbackContent.value, newFeedbackCategory.value);
+    if (application.value.notes) {
+      application.value.notes.push(addedNote);
+    } else {
+      application.value.notes = [addedNote];
+    }
+    newFeedbackContent.value = '';
+  } catch (err) {
+    console.error('Failed to add feedback', err);
+    alert('Failed to add feedback.');
+  } finally {
+    submittingFeedback.value = false;
   }
 };
 
@@ -137,25 +177,30 @@ const salaryLine = computed(() => {
               <span class="badge fs-6" :class="statusMeta.badge" data-testid="details-status">{{ statusMeta.label }}</span>
             </div>
 
-            <!-- Key dates -->
-            <div class="row mb-3 small">
-              <div class="col-6 col-md-4" v-if="application.discoveredAt">
+            <!-- Key dates (§27d): aligned two-column timeline — every date the
+                 record knows, in pipeline order, incl. when the CURRENT status
+                 was reached ("Rejected since …"). -->
+            <div class="row mb-3 small" data-testid="key-dates">
+              <div class="col-md-6 mb-1" v-if="application.discoveredAt">
                 <strong>Discovered:</strong> {{ formatDay(application.discoveredAt) }}
               </div>
-              <div class="col-6 col-md-4" v-if="application.appliedAt">
+              <div class="col-md-6 mb-1" v-if="application.appliedAt">
                 <strong>Applied:</strong> {{ formatDay(application.appliedAt) }}
               </div>
-              <div class="col-6 col-md-4" v-if="application.deadlineAt">
-                <CalendarClock class="me-1" style="width: 14px; height: 14px;" /><strong>Deadline:</strong> {{ formatDay(application.deadlineAt) }}
-              </div>
-              <div class="col-6 col-md-4" v-if="application.followUpAt">
-                <AlarmClock class="me-1" style="width: 14px; height: 14px;" /><strong>Follow-up:</strong> {{ formatDay(application.followUpAt) }}
-              </div>
-              <div class="col-6 col-md-4" v-if="application.interviewAt">
+              <div class="col-md-6 mb-1" v-if="application.interviewAt">
                 <strong>Interview:</strong> {{ formatDate(application.interviewAt) }}
               </div>
-              <div class="col-6 col-md-4" v-if="application.assessmentAt">
+              <div class="col-md-6 mb-1" v-if="application.assessmentAt">
                 <strong>Assessment:</strong> {{ formatDay(application.assessmentAt) }}
+              </div>
+              <div class="col-md-6 mb-1" v-if="application.deadlineAt">
+                <CalendarClock class="me-1" style="width: 14px; height: 14px;" /><strong>Deadline:</strong> {{ formatDay(application.deadlineAt) }}
+              </div>
+              <div class="col-md-6 mb-1" v-if="application.followUpAt">
+                <AlarmClock class="me-1" style="width: 14px; height: 14px;" /><strong>Follow-up:</strong> {{ formatDay(application.followUpAt) }}
+              </div>
+              <div class="col-md-6 mb-1" v-if="application.statusUpdatedAt">
+                <strong>{{ statusMeta.label }} since:</strong> {{ formatDay(application.statusUpdatedAt) }}
               </div>
             </div>
 
@@ -203,15 +248,67 @@ const salaryLine = computed(() => {
 
             <hr class="text-body-secondary" />
 
+            <!-- Company Feedback Section (§27d): interview debriefs, rejection
+                 reasons and general company feedback — structured separately
+                 from everyday notes so the "why" is findable later. -->
+            <h5 class="mb-3"><MessageSquareQuote class="me-2" />Company Feedback</h5>
+
+            <div class="notes-container mb-3" data-testid="feedback-list">
+              <div v-if="feedbackNotes.length === 0" class="text-center text-muted py-3 fst-italic">
+                No company feedback recorded yet (interview feedback, rejection reasons).
+              </div>
+
+              <div v-for="note in feedbackNotes" :key="note.uuid" class="card mb-2 border-0 detail-card">
+                <div class="card-body py-2 px-3">
+                  <div class="d-flex justify-content-between align-items-start">
+                    <div style="white-space: pre-wrap;">{{ note.content }}</div>
+                    <button class="btn btn-link link-danger btn-sm p-0 ms-2" @click="deleteNote(note.uuid)" title="Delete Feedback">
+                      <XCircle />
+                    </button>
+                  </div>
+                  <div class="mt-1">
+                    <span class="badge" :class="(FEEDBACK_CATEGORY_META[note.category ?? 'FEEDBACK'] ?? FEEDBACK_CATEGORY_META.FEEDBACK).badge">
+                      {{ (FEEDBACK_CATEGORY_META[note.category ?? 'FEEDBACK'] ?? FEEDBACK_CATEGORY_META.FEEDBACK).label }}
+                    </span>
+                    <span class="text-muted small ms-2" style="font-size: 0.75rem;">{{ formatDate(note.createdAt) }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Add Feedback Form -->
+            <div class="mt-3 mb-4">
+              <div class="d-flex gap-2 mb-2">
+                <select id="feedbackCategory" v-model="newFeedbackCategory" class="form-select form-select-sm" style="max-width: 220px;" aria-label="Feedback type">
+                  <option value="FEEDBACK">Company feedback</option>
+                  <option value="INTERVIEW">Interview feedback</option>
+                  <option value="REJECTION">Rejection reason</option>
+                </select>
+              </div>
+              <label for="newFeedback" class="form-label visually-hidden">Add company feedback</label>
+              <div class="input-group">
+                <textarea
+                  class="form-control"
+                  id="newFeedback"
+                  v-model="newFeedbackContent"
+                  rows="2"
+                  placeholder="What did they say? (e.g. Rejected: went with an internal candidate)"
+                ></textarea>
+                <button class="btn btn-primary" type="button" data-testid="feedback-submit" @click="addFeedback" :disabled="submittingFeedback || !newFeedbackContent.trim()" title="Save feedback">
+                  <Send />
+                </button>
+              </div>
+            </div>
+
             <!-- Notes Section -->
             <h5 class="mb-3"><FileText class="me-2" />Notes</h5>
 
             <div class="notes-container mb-3">
-              <div v-if="!application.notes || application.notes.length === 0" class="text-center text-muted py-3 fst-italic">
+              <div v-if="generalNotes.length === 0" class="text-center text-muted py-3 fst-italic">
                 No notes yet. Keep track of specific details here!
               </div>
 
-              <div v-for="note in application.notes" :key="note.uuid" class="card mb-2 border-0 detail-card">
+              <div v-for="note in generalNotes" :key="note.uuid" class="card mb-2 border-0 detail-card">
                 <div class="card-body py-2 px-3">
                   <div class="d-flex justify-content-between align-items-start">
                     <div style="white-space: pre-wrap;">{{ note.content }}</div>

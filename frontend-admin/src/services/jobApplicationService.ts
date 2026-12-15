@@ -1,6 +1,6 @@
 
 import { fetchWithAuth } from '@/services/api/apiClient';
-import type { JobApplication, CreateJobApplicationRequest, UpdateJobApplicationRequest, JobApplicationNote } from '@/types';
+import type { JobApplication, CreateJobApplicationRequest, UpdateJobApplicationRequest, JobApplicationNote, NoteCategory } from '@/types';
 
 const BASE_URL = '/me/job-applications';
 
@@ -33,14 +33,11 @@ class JobApplicationService {
     });
   }
 
-  async addNote(applicationUuid: string, content: string): Promise<JobApplicationNote> {
-    // Note: The backend expects a String body.
-    // fetchWithAuth will JSON.stringify this string (e.g., "content") and set application/json.
-    // Ideally, the backend should handle this or we pass an object if the API changes.
-    // For now, passing the string directly.
+  async addNote(applicationUuid: string, content: string, category: NoteCategory = 'GENERAL'): Promise<JobApplicationNote> {
+    // §27d: JSON body {content, category} (backend defaults GENERAL when absent).
     return await fetchWithAuth(`${BASE_URL}/${applicationUuid}/notes`, {
       method: 'POST',
-      body: content
+      body: { content, category }
     });
   }
 

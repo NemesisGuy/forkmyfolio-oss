@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.8] - 2026-12-15
+
+### ✨ Features
+
+- **Structured company feedback on job applications.** Notes now carry a
+  category (`GENERAL` / `FEEDBACK` / `REJECTION` / `INTERVIEW`, Flyway V17).
+  The application Details view gains a **Company Feedback** section
+  (interview debriefs, rejection reasons, general company feedback with its
+  own add-form) separate from everyday Notes, plus an aligned key-dates
+  timeline showing every recorded milestone — including “Rejected since …”
+  (status-change date). Backup round-trips preserve categories.
+
 ## [1.4.8.7] - 2026-12-13
 
 ### 🐛 Fixes

@@ -67,7 +67,7 @@ describe('jobApplicationService', () => {
     await jobApplicationService.addNote('123', 'My Note');
     expect(fetchWithAuthMock).toHaveBeenCalledWith('/me/job-applications/123/notes', {
       method: 'POST',
-      body: 'My Note'
+      body: { content: 'My Note', category: 'GENERAL' }
     });
   });
 

@@ -456,7 +456,8 @@ public class BackupMapper {
                 ? null
                 : app.getNotes().stream().filter(Objects::nonNull)
                         .map(n -> JobApplicationNoteBackupDto.builder()
-                                .uuid(n.getUuid()).content(n.getContent()).createdAt(n.getCreatedAt()).build())
+                                .uuid(n.getUuid()).content(n.getContent()).createdAt(n.getCreatedAt())
+                                .category(n.getCategory()).build())
                         .collect(Collectors.toList());
         return JobApplicationBackupDto.builder()
                 .uuid(app.getUuid()).jobTitle(app.getJobTitle()).companyName(app.getCompanyName())
@@ -511,6 +512,8 @@ public class BackupMapper {
                 note.setUuid(nDto.getUuid());
                 note.setContent(nDto.getContent());
                 note.setCreatedAt(nDto.getCreatedAt());
+                note.setCategory(nDto.getCategory() != null
+                        ? nDto.getCategory() : com.forkmyfolio.model.enums.NoteCategory.GENERAL);
                 note.setJobApplication(app);
                 return note;
             }).collect(Collectors.toList()));

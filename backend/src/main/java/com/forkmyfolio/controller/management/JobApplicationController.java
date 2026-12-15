@@ -94,12 +94,13 @@ public class JobApplicationController {
     }
 
     @PostMapping("/{uuid}/notes")
-    @Operation(summary = "Add a note to an application", description = "Creates a new private note for a specific job application.")
+    @Operation(summary = "Add a note to an application", description = "Creates a new private note for a specific job application. Body: {content, category?} where category is GENERAL/FEEDBACK/REJECTION/INTERVIEW (default GENERAL, §27d).")
     public ResponseEntity<JobApplicationNoteDto> addNote(
             @PathVariable UUID uuid,
-            @RequestBody String content) {
+            @RequestBody com.forkmyfolio.dto.create.AddJobApplicationNoteRequest request) {
         User currentUser = userService.getCurrentAuthenticatedUser();
-        JobApplicationNote note = jobApplicationService.addNote(uuid, content, currentUser);
+        JobApplicationNote note = jobApplicationService.addNote(
+                uuid, request.getContent(), request.getCategory(), currentUser);
         return ResponseEntity.status(HttpStatus.CREATED).body(jobApplicationMapper.toNoteDto(note));
     }
 

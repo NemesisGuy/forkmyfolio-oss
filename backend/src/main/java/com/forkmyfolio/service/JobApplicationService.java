@@ -78,6 +78,12 @@ public interface JobApplicationService {
     JobApplicationNote addNote(UUID applicationUuid, String content, User owner);
 
     /**
+     * Adds a categorized note (§27d). Null category means GENERAL.
+     */
+    JobApplicationNote addNote(UUID applicationUuid, String content,
+                               com.forkmyfolio.model.enums.NoteCategory category, User owner);
+
+    /**
      * Deletes a specific note from an application.
      *
      * @param applicationUuid The UUID of the application.

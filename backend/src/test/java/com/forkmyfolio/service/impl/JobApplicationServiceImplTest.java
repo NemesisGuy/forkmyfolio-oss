@@ -282,6 +282,19 @@ class JobApplicationServiceImplTest {
         assertEquals("Test Note", note.getContent());
         assertEquals(mockApplication, note.getJobApplication());
         assertTrue(mockApplication.getNotes().contains(note));
+        // Legacy overload defaults to GENERAL (§27d).
+        assertEquals(com.forkmyfolio.model.enums.NoteCategory.GENERAL, note.getCategory());
+    }
+
+    @Test
+    void addNote_withCategory_persistsCategory() {
+        when(jobApplicationRepository.findByUuid(appUuid)).thenReturn(Optional.of(mockApplication));
+        when(jobApplicationNoteRepository.save(any(JobApplicationNote.class))).thenAnswer(i -> i.getArguments()[0]);
+
+        JobApplicationNote note = jobApplicationService.addNote(appUuid, "Went with an internal candidate",
+                com.forkmyfolio.model.enums.NoteCategory.REJECTION, currentUser);
+
+        assertEquals(com.forkmyfolio.model.enums.NoteCategory.REJECTION, note.getCategory());
     }
 
     @Test

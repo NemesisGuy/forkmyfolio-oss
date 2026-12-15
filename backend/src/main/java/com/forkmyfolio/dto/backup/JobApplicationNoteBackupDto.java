@@ -1,6 +1,7 @@
 package com.forkmyfolio.dto.backup;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.forkmyfolio.model.enums.NoteCategory;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -22,4 +23,6 @@ public class JobApplicationNoteBackupDto {
     private UUID uuid;
     private String content;
     private LocalDateTime createdAt;
+    /** §27d note category. Absent in pre-§27d backups → GENERAL on restore. */
+    private NoteCategory category;
 }
