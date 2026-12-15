@@ -452,6 +452,9 @@ public class EleganceTemplate implements PortfolioPdfTemplate {
                 if (ap.getRepoUrl() != null && !ap.getRepoUrl().isBlank()) {
                     line.append(" · Repo: ").append(ap.getRepoUrl().trim());
                 }
+                if (ap.getBlogPostUrl() != null && !ap.getBlogPostUrl().isBlank()) {
+                    line.append(" · Write-up: ").append(ap.getBlogPostUrl().trim());
+                }
                 Paragraph bullet = new Paragraph(line.toString(),
                         new Font(bodyFont, 10, Font.NORMAL, TEXT_COLOR));
                 bullet.setIndentationLeft(24);

@@ -66,6 +66,18 @@ describe('ProjectFormModal key features (Phase 7.4 §6)', () => {
     expect(inputValues(wrapper)).toEqual(['Fast', 'Reliable']);
   });
 
+  // §27f: blogPostUrl field exists and round-trips through the save payload.
+  it('blogPostUrl input is populated on edit and saved in the payload', async () => {
+    const wrapper = mountModal();
+    await openForEdit(wrapper, { ...baseProject, blogPostUrl: 'https://blog.example.com/writeup' });
+
+    expect((wrapper.find('#projectBlogPostUrl').element as HTMLInputElement).value)
+      .toBe('https://blog.example.com/writeup');
+
+    await saveButton(wrapper)!.trigger('click');
+    expect(wrapper.emitted('save')![0][0].blogPostUrl).toBe('https://blog.example.com/writeup');
+  });
+
   it('shows the empty-state hint for projects without key features', async () => {
     const wrapper = mountModal();
     await openForEdit(wrapper, { ...baseProject, keyFeatures: [] });

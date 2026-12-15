@@ -68,6 +68,7 @@ public class ProjectServiceImpl implements ProjectService {
             @CacheEvict(value = "userProjectDtos", allEntries = true)
     })
     public Project createProject(Project project, List<String> keyFeatures, User owner, Set<String> skillNames) {
+        validatePeriod(project.getStartedAt(), project.getEndedAt());
         // The owner is assigned inside the service so the cache key above is
         // evaluated with the correct owner before the entity is persisted.
         project.setUser(owner);
@@ -94,7 +95,23 @@ public class ProjectServiceImpl implements ProjectService {
         existingProject.setDescription(projectWithUpdates.getDescription());
         existingProject.setRepoUrl(projectWithUpdates.getRepoUrl());
         existingProject.setLiveUrl(projectWithUpdates.getLiveUrl());
+        existingProject.setBlogPostUrl(projectWithUpdates.getBlogPostUrl());
         existingProject.setImageUrl(projectWithUpdates.getImageUrl());
+        // (§27f) mediaUrl was previously never copied here — edits silently
+        // kept the old value. Copy it (and the attribute groups) now.
+        existingProject.setMediaUrl(projectWithUpdates.getMediaUrl());
+        validatePeriod(projectWithUpdates.getStartedAt(), projectWithUpdates.getEndedAt());
+        existingProject.setStatus(projectWithUpdates.getStatus());
+        existingProject.setStartedAt(projectWithUpdates.getStartedAt());
+        existingProject.setEndedAt(projectWithUpdates.getEndedAt());
+        existingProject.setLicenseType(projectWithUpdates.getLicenseType());
+        existingProject.setLicenseUrl(projectWithUpdates.getLicenseUrl());
+        existingProject.setOwnershipType(projectWithUpdates.getOwnershipType());
+        existingProject.setActiveUsers(projectWithUpdates.getActiveUsers());
+        existingProject.setTestCount(projectWithUpdates.getTestCount());
+        existingProject.setCoveragePercent(projectWithUpdates.getCoveragePercent());
+        existingProject.setPerformanceNote(projectWithUpdates.getPerformanceNote());
+        existingProject.setArchitectureNote(projectWithUpdates.getArchitectureNote());
         existingProject.setVisible(projectWithUpdates.isVisible());
         existingProject.setDisplayOrder(projectWithUpdates.getDisplayOrder());
 
@@ -110,6 +127,13 @@ public class ProjectServiceImpl implements ProjectService {
         Hibernate.initialize(updatedProject.getSkills()); // Initialize for the response DTO
         Hibernate.initialize(updatedProject.getKeyFeatures());
         return updatedProject;
+    }
+
+    /** §27f: an ended-before-started period is a client error, not data. */
+    private void validatePeriod(java.time.LocalDate startedAt, java.time.LocalDate endedAt) {
+        if (startedAt != null && endedAt != null && endedAt.isBefore(startedAt)) {
+            throw new IllegalArgumentException("Project end date cannot be before its start date.");
+        }
     }
 
     @Override

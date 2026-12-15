@@ -265,6 +265,38 @@ public class MarkdownGenerationService {
         if (proj.getLiveUrl() != null && !proj.getLiveUrl().isBlank()) {
             md.append("- **Live Demo:** [").append(proj.getLiveUrl()).append("](").append(proj.getLiveUrl()).append(")\n");
         }
+        if (proj.getBlogPostUrl() != null && !proj.getBlogPostUrl().isBlank()) {
+            md.append("- **Write-up:** [").append(proj.getBlogPostUrl()).append("](").append(proj.getBlogPostUrl()).append(")\n");
+        }
+        // §27f attribute facts (only present fields render).
+        if (proj.getStatus() != null) {
+            md.append("- **Status:** ").append(prettyEnumName(proj.getStatus().name())).append("\n");
+        }
+        String period = formatPeriod(proj.getStartedAt(), proj.getEndedAt());
+        if (period != null) {
+            md.append("- **Period:** ").append(period).append("\n");
+        }
+        if (proj.getLicenseType() != null) {
+            md.append("- **License:** ").append(prettyEnumName(proj.getLicenseType().name())).append("\n");
+        }
+        if (proj.getOwnershipType() != null) {
+            md.append("- **Ownership:** ").append(prettyEnumName(proj.getOwnershipType().name())).append("\n");
+        }
+        if (proj.getActiveUsers() != null && !proj.getActiveUsers().isBlank()) {
+            md.append("- **Users:** ").append(proj.getActiveUsers().trim()).append("\n");
+        }
+        if (proj.getTestCount() != null) {
+            md.append("- **Tests:** ").append(proj.getTestCount()).append("\n");
+        }
+        if (proj.getCoveragePercent() != null) {
+            md.append("- **Coverage:** ").append(proj.getCoveragePercent()).append("%\n");
+        }
+        if (proj.getPerformanceNote() != null && !proj.getPerformanceNote().isBlank()) {
+            md.append("- **Performance:** ").append(proj.getPerformanceNote().trim()).append("\n");
+        }
+        if (proj.getArchitectureNote() != null && !proj.getArchitectureNote().isBlank()) {
+            md.append("- **Architecture:** ").append(proj.getArchitectureNote().trim()).append("\n");
+        }
         // Phase 7.4 (§6): structured key features (display order preserved);
         // only emitted when present - legacy projects with Markdown bullets
         // embedded in the description keep rendering those via the description.
@@ -309,9 +341,79 @@ public class MarkdownGenerationService {
             if (project.getRepoUrl() != null && !project.getRepoUrl().isBlank()) {
                 md.append(" · [Repo](").append(project.getRepoUrl().trim()).append(")");
             }
+            if (project.getBlogPostUrl() != null && !project.getBlogPostUrl().isBlank()) {
+                md.append(" · [Write-up](").append(project.getBlogPostUrl().trim()).append(")");
+            }
+            String addlFacts = additionalFactsSuffix(project);
+            if (addlFacts != null) {
+                md.append(" · ").append(addlFacts);
+            }
             md.append("\n");
         }
         md.append("\n");
+    }
+
+    /** §27f: compact facts suffix for additional-project bullets, or null. */
+    private String additionalFactsSuffix(AdditionalProject project) {
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        if (project.getStatus() != null) {
+            parts.add(prettyEnumName(project.getStatus().name()));
+        }
+        String period = formatPeriod(project.getStartedAt(), project.getEndedAt());
+        if (period != null) {
+            parts.add(period);
+        }
+        if (project.getLicenseType() != null) {
+            parts.add("License: " + prettyEnumName(project.getLicenseType().name()));
+        }
+        if (project.getOwnershipType() != null) {
+            parts.add(prettyEnumName(project.getOwnershipType().name()) + " project");
+        }
+        if (project.getActiveUsers() != null && !project.getActiveUsers().isBlank()) {
+            parts.add(project.getActiveUsers().trim() + " users");
+        }
+        if (project.getTestCount() != null) {
+            parts.add(project.getTestCount() + " tests");
+        }
+        if (project.getCoveragePercent() != null) {
+            parts.add(project.getCoveragePercent() + "% coverage");
+        }
+        if (project.getPerformanceNote() != null && !project.getPerformanceNote().isBlank()) {
+            parts.add(project.getPerformanceNote().trim());
+        }
+        if (project.getArchitectureNote() != null && !project.getArchitectureNote().isBlank()) {
+            parts.add(project.getArchitectureNote().trim());
+        }
+        return parts.isEmpty() ? null : String.join(" · ", parts);
+    }
+
+    static String formatPeriod(java.time.LocalDate start, java.time.LocalDate end) {
+        if (start == null && end == null) {
+            return null;
+        }
+        java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter
+                .ofPattern("MMM yyyy", java.util.Locale.ENGLISH);
+        if (start != null && end != null) {
+            return start.format(fmt) + " – " + end.format(fmt);
+        }
+        return start != null ? start.format(fmt) + " – Present" : "Until " + end.format(fmt);
+    }
+
+    static String prettyEnumName(String name) {
+        // Acronym licenses must not become "Mit"/"Bsd".
+        return switch (name) {
+            case "MIT" -> "MIT";
+            case "APACHE_2" -> "Apache 2.0";
+            case "GPL_V3" -> "GPL-3.0";
+            case "BSD" -> "BSD";
+            case "ISC" -> "ISC";
+            default -> {
+                String compact = name.replace('_', ' ');
+                yield compact.isEmpty() ? compact
+                        : compact.substring(0, 1).toUpperCase(java.util.Locale.ENGLISH)
+                                + compact.substring(1).toLowerCase(java.util.Locale.ENGLISH);
+            }
+        };
     }
 
     private void appendSkills(StringBuilder md, List<Skill> skills) {

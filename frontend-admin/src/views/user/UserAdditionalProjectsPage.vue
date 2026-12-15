@@ -66,6 +66,87 @@
                        placeholder="https://github.com/..." type="url">
               </div>
               <div class="col-md-6">
+                <label class="form-label" for="additional-project-blog-url">Blog Post / Article URL</label>
+                <input id="additional-project-blog-url" v-model="form.blogPostUrl" class="form-control"
+                       placeholder="https://yourblog.com/writeup" type="url">
+              </div>
+              <div class="col-12">
+                <hr class="my-2">
+                <label class="form-label fw-semibold">Project details (optional)</label>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label" for="additional-project-status">Status</label>
+                <select id="additional-project-status" v-model="form.status" class="form-select">
+                  <option value="">Not specified</option>
+                  <option value="PLANNED">Planned</option>
+                  <option value="ONGOING">Ongoing</option>
+                  <option value="PROTOTYPE">Prototype</option>
+                  <option value="BETA">Beta</option>
+                  <option value="COMPLETED">Completed</option>
+                  <option value="ARCHIVED">Archived</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label" for="additional-project-ownership">Ownership</label>
+                <select id="additional-project-ownership" v-model="form.ownershipType" class="form-select">
+                  <option value="">Not specified</option>
+                  <option value="PERSONAL">Personal project</option>
+                  <option value="EMPLOYER">Employer</option>
+                  <option value="CLIENT">Client work</option>
+                  <option value="COMMUNITY">Community / open source</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label" for="additional-project-license">License</label>
+                <select id="additional-project-license" v-model="form.licenseType" class="form-select">
+                  <option value="">Not specified</option>
+                  <option value="MIT">MIT</option>
+                  <option value="APACHE_2">Apache 2.0</option>
+                  <option value="GPL_V3">GPL-3.0</option>
+                  <option value="BSD">BSD</option>
+                  <option value="ISC">ISC</option>
+                  <option value="PROPRIETARY">Proprietary / closed source</option>
+                  <option value="ALL_RIGHTS_RESERVED">All rights reserved</option>
+                  <option value="OTHER">Other</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="additional-project-license-url">License URL</label>
+                <input id="additional-project-license-url" v-model="form.licenseUrl" class="form-control"
+                       placeholder="https://github.com/you/project/blob/main/LICENSE" type="url">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="additional-project-active-users">Active users</label>
+                <input id="additional-project-active-users" v-model="form.activeUsers" class="form-control"
+                       placeholder="Measured figure, e.g. 50k+ weekly (estimates marked ~)" type="text">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label" for="additional-project-started-at">Started</label>
+                <input id="additional-project-started-at" v-model="form.startedAt" class="form-control" type="date">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label" for="additional-project-ended-at">Ended</label>
+                <input id="additional-project-ended-at" v-model="form.endedAt" class="form-control" type="date">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label" for="additional-project-test-count">Test count</label>
+                <input id="additional-project-test-count" v-model="form.testCount" class="form-control" min="0" type="text" inputmode="numeric">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label" for="additional-project-coverage">Coverage %</label>
+                <input id="additional-project-coverage" v-model="form.coveragePercent" class="form-control" type="text" inputmode="numeric">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="additional-project-performance">Performance</label>
+                <input id="additional-project-performance" v-model="form.performanceNote" class="form-control"
+                       placeholder="e.g. p95 &lt; 200ms at 1k RPS" type="text">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="additional-project-architecture">Architecture</label>
+                <input id="additional-project-architecture" v-model="form.architectureNote" class="form-control"
+                       placeholder="e.g. Spring Boot + PostgreSQL + Redis" type="text">
+              </div>
+              <div class="col-md-6">
                 <label class="form-label" for="additional-project-display-order">Display order</label>
                 <input id="additional-project-display-order" v-model.number="form.displayOrder"
                        class="form-control" min="0" type="number">
@@ -112,6 +193,10 @@
                    target="_blank" title="Source Code">
                   <Github />
                 </a>
+                <a v-if="project.blogPostUrl" :href="project.blogPostUrl" class="btn btn-sm btn-outline-secondary"
+                   target="_blank" title="Blog Post / Article">
+                  <FileText />
+                </a>
               </div>
             </div>
             <div class="actions d-flex align-items-center">
@@ -152,7 +237,7 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
-import { PlusCircle, Pencil, Trash2, ExternalLink, Github, Layers } from 'lucide-vue-next';
+import { PlusCircle, Pencil, Trash2, ExternalLink, Github, Layers, FileText } from 'lucide-vue-next';
 import {
   additionalProjectsApi,
   type AdditionalProject,
@@ -176,6 +261,18 @@ interface AdditionalProjectForm {
   techStack: string;
   liveUrl: string;
   repoUrl: string;
+  blogPostUrl: string;
+  status: string;
+  startedAt: string;
+  endedAt: string;
+  licenseType: string;
+  licenseUrl: string;
+  ownershipType: string;
+  activeUsers: string;
+  testCount: string;
+  coveragePercent: string;
+  performanceNote: string;
+  architectureNote: string;
   displayOrder: number;
   visible: boolean;
 }
@@ -196,6 +293,18 @@ const form = reactive<AdditionalProjectForm>({
   techStack: '',
   liveUrl: '',
   repoUrl: '',
+  blogPostUrl: '',
+  status: '',
+  startedAt: '',
+  endedAt: '',
+  licenseType: '',
+  licenseUrl: '',
+  ownershipType: '',
+  activeUsers: '',
+  testCount: '',
+  coveragePercent: '',
+  performanceNote: '',
+  architectureNote: '',
   displayOrder: 0,
   visible: true,
 });
@@ -213,6 +322,13 @@ const refreshPublicData = async () => {
 
 // Blank optional fields are omitted (undefined) rather than sent as "".
 const omitBlank = (value: string) => (value.trim() === '' ? undefined : value.trim());
+const blankToUndefined = (value: string) => (value.trim() === '' ? undefined : value.trim());
+const numericOrUndefined = (value: string) => {
+  const trimmed = value.trim();
+  if (trimmed === '') return undefined;
+  const n = Number(trimmed);
+  return Number.isNaN(n) ? undefined : n;
+};
 
 const buildPayload = (values: AdditionalProjectForm): CreateAdditionalProjectRequest => ({
   name: values.name.trim(),
@@ -220,6 +336,18 @@ const buildPayload = (values: AdditionalProjectForm): CreateAdditionalProjectReq
   techStack: omitBlank(values.techStack),
   liveUrl: omitBlank(values.liveUrl),
   repoUrl: omitBlank(values.repoUrl),
+  blogPostUrl: omitBlank(values.blogPostUrl),
+  status: blankToUndefined(values.status),
+  startedAt: omitBlank(values.startedAt),
+  endedAt: omitBlank(values.endedAt),
+  licenseType: blankToUndefined(values.licenseType),
+  licenseUrl: omitBlank(values.licenseUrl),
+  ownershipType: blankToUndefined(values.ownershipType),
+  activeUsers: omitBlank(values.activeUsers),
+  testCount: numericOrUndefined(values.testCount),
+  coveragePercent: numericOrUndefined(values.coveragePercent),
+  performanceNote: omitBlank(values.performanceNote),
+  architectureNote: omitBlank(values.architectureNote),
   displayOrder: values.displayOrder,
   visible: values.visible,
 });
@@ -231,6 +359,18 @@ const resetForm = () => {
   form.techStack = '';
   form.liveUrl = '';
   form.repoUrl = '';
+  form.blogPostUrl = '';
+  form.status = '';
+  form.startedAt = '';
+  form.endedAt = '';
+  form.licenseType = '';
+  form.licenseUrl = '';
+  form.ownershipType = '';
+  form.activeUsers = '';
+  form.testCount = '';
+  form.coveragePercent = '';
+  form.performanceNote = '';
+  form.architectureNote = '';
   // New entries append after the current list by default.
   form.displayOrder = additionalProjects.value.length;
   form.visible = true;
@@ -247,6 +387,18 @@ const openEditForm = (project: AdditionalProjectWithLoading) => {
   form.techStack = project.techStack || '';
   form.liveUrl = project.liveUrl || '';
   form.repoUrl = project.repoUrl || '';
+  form.blogPostUrl = project.blogPostUrl || '';
+  form.status = project.status || '';
+  form.startedAt = project.startedAt || '';
+  form.endedAt = project.endedAt || '';
+  form.licenseType = project.licenseType || '';
+  form.licenseUrl = project.licenseUrl || '';
+  form.ownershipType = project.ownershipType || '';
+  form.activeUsers = project.activeUsers || '';
+  form.testCount = project.testCount != null ? String(project.testCount) : '';
+  form.coveragePercent = project.coveragePercent != null ? String(project.coveragePercent) : '';
+  form.performanceNote = project.performanceNote || '';
+  form.architectureNote = project.architectureNote || '';
   form.displayOrder = project.displayOrder ?? 0;
   form.visible = project.visible ?? false;
 };
@@ -313,6 +465,18 @@ const handleVisibilityToggle = async (project: AdditionalProjectWithLoading) => 
       techStack: project.techStack || '',
       liveUrl: project.liveUrl || '',
       repoUrl: project.repoUrl || '',
+      blogPostUrl: project.blogPostUrl || '',
+      status: project.status || '',
+      startedAt: project.startedAt || '',
+      endedAt: project.endedAt || '',
+      licenseType: project.licenseType || '',
+      licenseUrl: project.licenseUrl || '',
+      ownershipType: project.ownershipType || '',
+      activeUsers: project.activeUsers || '',
+      testCount: project.testCount != null ? String(project.testCount) : '',
+      coveragePercent: project.coveragePercent != null ? String(project.coveragePercent) : '',
+      performanceNote: project.performanceNote || '',
+      architectureNote: project.architectureNote || '',
       displayOrder: project.displayOrder ?? 0,
       visible: project.visible,
     }));

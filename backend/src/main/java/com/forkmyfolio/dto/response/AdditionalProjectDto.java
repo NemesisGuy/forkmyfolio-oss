@@ -31,6 +31,23 @@ public class AdditionalProjectDto {
     @Schema(description = "URL to the project's code repository, if any.")
     private String repoUrl;
 
+    @Schema(description = "URL to a blog post / article / write-up about the project, if any.")
+    private String blogPostUrl;
+
+    // §27f attribute groups (all optional; null = unspecified).
+    private com.forkmyfolio.model.enums.ProjectStatus status;
+    private java.time.LocalDate startedAt;
+    private java.time.LocalDate endedAt;
+    private com.forkmyfolio.model.enums.LicenseType licenseType;
+    private String licenseUrl;
+    private com.forkmyfolio.model.enums.OwnershipType ownershipType;
+    private String activeUsers;
+    private Integer testCount;
+    private Integer coveragePercent;
+    private String performanceNote;
+    private String architectureNote;
+
+
     @Schema(description = "The order in which to display this entry.")
     private Integer displayOrder;
 

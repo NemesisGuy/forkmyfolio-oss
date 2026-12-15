@@ -207,6 +207,9 @@ public class ClassicTemplate implements PortfolioPdfTemplate {
                     if (ap.getRepoUrl() != null && !ap.getRepoUrl().isBlank()) {
                         line.append(" · Repo: ").append(ap.getRepoUrl().trim());
                     }
+                    if (ap.getBlogPostUrl() != null && !ap.getBlogPostUrl().isBlank()) {
+                        line.append(" · Write-up: ").append(ap.getBlogPostUrl().trim());
+                    }
                     Paragraph bullet = new Paragraph(line.toString(), new Font(bodyFont, 10, Font.NORMAL, BLACK));
                     bullet.setIndentationLeft(25);
                     bullet.setLeading(0, 1.4f);

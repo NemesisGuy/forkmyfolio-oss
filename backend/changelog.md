@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.10] - 2026-12-15
+
+### ✨ Features
+
+- **Blog post / article link on projects (`blogPostUrl`, Flyway V18).**
+  Owners can attach a write-up link to full projects AND additional
+  projects; visitors get a “Read the Write-up” button on project detail
+  pages (Nuxt + SPA) and a “Write-up” link in the Additional Projects
+  list; PDF/Markdown exports include it; backups round-trip it.
+- **Clean fullscreen media lightbox.** Clicking a project hero (single
+  image, carousel, image media, or the expand button on video embeds)
+  opens a minimal fullscreen viewer — media only, no gradient overlay —
+  with arrows/counter for multi-image sets, Esc/backdrop close.
+- **Project attribute groups (Flyway V19, all optional).** Lifecycle
+  (status: Planned/Ongoing/Prototype/Beta/Completed/Archived + started/
+  ended dates with derived duration), Ownership & licensing (ownership
+  type, license type + URL), Scale & quality (active users, test count,
+  coverage %, performance note) and an architecture note — on full
+  projects and additional projects alike. Shown as a Project facts grid
+  on detail pages, status badges on cards, and in PDF/Markdown exports
+  and backups. A project in Prototype needs none of them to publish.
+
 ## [1.4.8.9] - 2026-12-15
 
 ### ✨ Features

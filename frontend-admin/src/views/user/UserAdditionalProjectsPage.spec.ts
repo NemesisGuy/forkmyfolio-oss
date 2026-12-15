@@ -42,6 +42,7 @@ const SAMPLE: AdditionalProject[] = [
     techStack: 'Vue, TypeScript',
     liveUrl: 'https://example.com/live',
     repoUrl: 'https://github.com/example/side',
+    blogPostUrl: 'https://blog.example.com/side-project',
     displayOrder: 1,
     visible: true,
   },
@@ -98,6 +99,7 @@ describe('UserAdditionalProjectsPage.vue (K2)', () => {
     await wrapper.find('#additional-project-tech-stack').setValue('Nuxt, Tailwind');
     await wrapper.find('#additional-project-live-url').setValue('https://example.com/new');
     await wrapper.find('#additional-project-repo-url').setValue('https://github.com/example/new');
+    await wrapper.find('#additional-project-blog-url').setValue('https://blog.example.com/new');
     await wrapper.find('#additional-project-display-order').setValue('5');
     // Visible switch defaults on for a new entry.
     expect((wrapper.find('#additional-project-visible').element as HTMLInputElement).checked).toBe(true);
@@ -112,6 +114,7 @@ describe('UserAdditionalProjectsPage.vue (K2)', () => {
       techStack: 'Nuxt, Tailwind',
       liveUrl: 'https://example.com/new',
       repoUrl: 'https://github.com/example/new',
+      blogPostUrl: 'https://blog.example.com/new',
       displayOrder: 5,
       visible: true,
     });

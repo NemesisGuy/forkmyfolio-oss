@@ -11,6 +11,10 @@ import org.hibernate.validator.constraints.URL;
 
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import com.forkmyfolio.model.enums.LicenseType;
+import com.forkmyfolio.model.enums.OwnershipType;
+import com.forkmyfolio.model.enums.ProjectStatus;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -93,6 +97,52 @@ public class Project {
      */
     @URL(message = "Live URL must be a valid URL")
     private String liveUrl;
+
+    /** Blog post / article / write-up about this project (§27f). */
+    @URL(message = "Blog post URL must be a valid URL")
+    private String blogPostUrl;
+
+    // --- Attribute groups (§27f, all optional) ---
+
+    /** Lifecycle status (PLANNED…ARCHIVED). */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 32)
+    private ProjectStatus status;
+
+    /** Optional project period. */
+    private LocalDate startedAt;
+    private LocalDate endedAt;
+
+    /** License / distribution terms. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 32)
+    private LicenseType licenseType;
+
+    @URL(message = "License URL must be a valid URL")
+    private String licenseUrl;
+
+    /** Personal / employer / client / community ownership. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 32)
+    private OwnershipType ownershipType;
+
+    /** Display-formatted scale figure, e.g. "50k+" ("12k weekly users"). */
+    @Size(max = 64)
+    private String activeUsers;
+
+    /** Automated test count (optional stat). */
+    private Integer testCount;
+
+    /** Test coverage percent 0–100 (optional stat). */
+    private Integer coveragePercent;
+
+    /** Optional performance/benchmark note, e.g. "p95 < 200ms at 1k RPS". */
+    @Size(max = 512)
+    private String performanceNote;
+
+    /** Optional short architecture summary. */
+    @Size(max = 512)
+    private String architectureNote;
 
     /**
      * URL to an image representing the project.

@@ -59,6 +59,20 @@ export interface Project {
   mediaUrl?: string;
   liveUrl?: string;
   repoUrl?: string;
+  /** §27f: blog post / article / write-up about this project. */
+  blogPostUrl?: string;
+  /** §27f attribute groups (all optional). */
+  status?: string;
+  startedAt?: string;
+  endedAt?: string;
+  licenseType?: string;
+  licenseUrl?: string;
+  ownershipType?: string;
+  activeUsers?: string;
+  testCount?: number;
+  coveragePercent?: number;
+  performanceNote?: string;
+  architectureNote?: string;
   skills: Skill[] | string[];
   /** Phase 7.4 §6: structured key-features bullets, in display order. */
   keyFeatures?: string[];

@@ -34,6 +34,38 @@ public class UpdateAdditionalProjectRequest {
     @Schema(description = "URL to the project's code repository, if any.")
     private String repoUrl;
 
+    @Size(max = 512, message = "Blog post URL must be at most 512 characters")
+    @Schema(description = "URL to a blog post / article / write-up about the project, if any.")
+    private String blogPostUrl;
+
+    // §27f attribute groups (all optional).
+    private com.forkmyfolio.model.enums.ProjectStatus status;
+    private java.time.LocalDate startedAt;
+    private java.time.LocalDate endedAt;
+    private com.forkmyfolio.model.enums.LicenseType licenseType;
+
+    @Size(max = 512, message = "License URL must be at most 512 characters")
+    private String licenseUrl;
+
+    private com.forkmyfolio.model.enums.OwnershipType ownershipType;
+
+    @Size(max = 64, message = "Active users must be at most 64 characters")
+    private String activeUsers;
+
+    @jakarta.validation.constraints.Min(value = 0, message = "Test count cannot be negative")
+    private Integer testCount;
+
+    @jakarta.validation.constraints.Min(value = 0, message = "Coverage cannot be negative")
+    @jakarta.validation.constraints.Max(value = 100, message = "Coverage cannot exceed 100")
+    private Integer coveragePercent;
+
+    @Size(max = 512, message = "Performance note must be at most 512 characters")
+    private String performanceNote;
+
+    @Size(max = 512, message = "Architecture note must be at most 512 characters")
+    private String architectureNote;
+
+
     @NotNull(message = "Visibility status cannot be null.")
     @Schema(description = "Whether the entry is visible on the public portfolio and in exports.", example = "true", requiredMode = Schema.RequiredMode.REQUIRED)
     private Boolean visible;

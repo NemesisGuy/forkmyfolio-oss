@@ -49,8 +49,10 @@ public class AdditionalProjectIntegrationTest extends AbstractMySqlIntegrationTe
         String body = """
                 {"name": "%s", "summary": "Summary of %s", "techStack": "Java, Docker",
                  "liveUrl": "https://example.com/%s", "repoUrl": "https://github.com/example/%s",
+                 "blogPostUrl": "https://blog.example.com/%s",
                  "visible": %s, "displayOrder": %d}
-                """.formatted(name, name, name.replace(' ', '-'), name.replace(' ', '-'), visible, displayOrder);
+                """.formatted(name, name, name.replace(' ', '-'), name.replace(' ', '-'),
+                        name.replace(' ', '-'), visible, displayOrder);
         MvcResult result = mockMvc.perform(post(BASE)
                         .header("Authorization", "Bearer " + jwt)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -87,6 +89,8 @@ public class AdditionalProjectIntegrationTest extends AbstractMySqlIntegrationTe
         assertThat(alpha.path("name").asText()).isEqualTo(alphaName);
         assertThat(alpha.path("techStack").asText()).isEqualTo("Java, Docker");
         assertThat(alpha.path("liveUrl").asText()).contains("example.com");
+        // §27f: blogPostUrl round-trips create -> response.
+        assertThat(alpha.path("blogPostUrl").asText()).contains("blog.example.com");
         assertThat(alpha.path("visible").asBoolean()).isTrue();
         assertThat(alpha.path("displayOrder").asInt()).isEqualTo(2);
 

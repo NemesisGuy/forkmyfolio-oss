@@ -10,6 +10,10 @@ import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 import org.hibernate.validator.constraints.URL;
 
+import com.forkmyfolio.model.enums.LicenseType;
+import com.forkmyfolio.model.enums.OwnershipType;
+import com.forkmyfolio.model.enums.ProjectStatus;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -63,6 +67,43 @@ public class AdditionalProject {
     @Size(max = 512, message = "Repository URL must be at most 512 characters")
     @Column(name = "repo_url", length = 512)
     private String repoUrl;
+
+    /** Blog post / article / write-up about this project (§27f). */
+    @Column(name = "blog_post_url", length = 512)
+    private String blogPostUrl;
+
+    // --- Attribute groups (§27f, all optional) ---
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 32)
+    private ProjectStatus status;
+
+    private LocalDate startedAt;
+    private LocalDate endedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 32)
+    private LicenseType licenseType;
+
+    @Column(length = 512)
+    private String licenseUrl;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 32)
+    private OwnershipType ownershipType;
+
+    @Column(length = 64)
+    private String activeUsers;
+
+    private Integer testCount;
+
+    private Integer coveragePercent;
+
+    @Column(length = 512)
+    private String performanceNote;
+
+    @Column(length = 512)
+    private String architectureNote;
 
     @Column(name = "display_order", nullable = false)
     private Integer displayOrder = 0;

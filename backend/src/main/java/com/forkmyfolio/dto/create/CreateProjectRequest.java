@@ -29,6 +29,37 @@ public class CreateProjectRequest {
     @URL(message = "Live URL must be a valid URL")
     private String liveUrl;
 
+    @URL(message = "Blog post URL must be a valid URL")
+    private String blogPostUrl;
+
+    // §27f attribute groups (all optional).
+    private com.forkmyfolio.model.enums.ProjectStatus status;
+    private java.time.LocalDate startedAt;
+    private java.time.LocalDate endedAt;
+    private com.forkmyfolio.model.enums.LicenseType licenseType;
+
+    @URL(message = "License URL must be a valid URL")
+    private String licenseUrl;
+
+    private com.forkmyfolio.model.enums.OwnershipType ownershipType;
+
+    @Size(max = 64, message = "Active users must be at most 64 characters")
+    private String activeUsers;
+
+    @jakarta.validation.constraints.Min(value = 0, message = "Test count cannot be negative")
+    private Integer testCount;
+
+    @jakarta.validation.constraints.Min(value = 0, message = "Coverage cannot be negative")
+    @jakarta.validation.constraints.Max(value = 100, message = "Coverage cannot exceed 100")
+    private Integer coveragePercent;
+
+    @Size(max = 512, message = "Performance note must be at most 512 characters")
+    private String performanceNote;
+
+    @Size(max = 512, message = "Architecture note must be at most 512 characters")
+    private String architectureNote;
+
+
     @URL(message = "Image URL must be a valid URL")
     private String imageUrl;
 

@@ -10,6 +10,7 @@
  */
 import LoadingModal from '~/components/modals/LoadingModal.vue';
 import { parseProjectImages, firstProjectImage } from '#shared/utils/projectImages';
+import { projectFactRows } from '#shared/utils/projectFacts';
 
 const route = useRoute();
 const slug = route.params.slug as string;
@@ -58,6 +59,9 @@ const { data: result, pending, error, refresh } = await useAsyncData(
 
 const project = computed(() => result.value?.project ?? null);
 
+// §27f: optional attribute facts (status/period/license/ownership/stats).
+const projectFacts = computed(() => (project.value ? projectFactRows(project.value) : []));
+
 // §27e: multi-image hero carousel. imageUrl may carry several comma-separated
 // URLs; the old code used the whole string as ONE background (blank hero).
 const heroImages = computed(() => parseProjectImages(project.value?.imageUrl));
@@ -90,6 +94,38 @@ usePortfolioSeo({
 // --- Rich Media Logic ---
 const mediaType = computed(() => getMediaType(project.value?.mediaUrl || ''));
 const embedUrl = computed(() => getEmbedUrl(project.value?.mediaUrl || '', true));
+
+// §27f: clean fullscreen lightbox (no gradient overlay) for hero images /
+// carousel images / embedded videos. Clicking the hero opens it; Esc or
+// backdrop click closes; arrows/keys navigate multi-image sets.
+const lightboxOpen = ref(false);
+const lightboxIndex = ref(0);
+const lightboxImages = computed(() =>
+  mediaType.value === 'image' && project.value?.mediaUrl
+    ? [project.value.mediaUrl]
+    : heroImages.value,
+);
+const openLightbox = (index = 0) => {
+  lightboxIndex.value = index;
+  lightboxOpen.value = true;
+};
+const closeLightbox = () => { lightboxOpen.value = false; };
+const lightboxPrev = () => {
+  const n = lightboxImages.value.length;
+  if (n > 1) lightboxIndex.value = (lightboxIndex.value - 1 + n) % n;
+};
+const lightboxNext = () => {
+  const n = lightboxImages.value.length;
+  if (n > 1) lightboxIndex.value = (lightboxIndex.value + 1) % n;
+};
+const onLightboxKeydown = (e: KeyboardEvent) => {
+  if (!lightboxOpen.value) return;
+  if (e.key === 'Escape') closeLightbox();
+  else if (e.key === 'ArrowLeft') lightboxPrev();
+  else if (e.key === 'ArrowRight') lightboxNext();
+};
+onMounted(() => window.addEventListener('keydown', onLightboxKeydown));
+onBeforeUnmount(() => window.removeEventListener('keydown', onLightboxKeydown));
 
 // --- Share logic ---
 const shareText = ref('Share Project');
@@ -146,7 +182,7 @@ const retryLoad = () => {
     <div v-else-if="project">
       <!-- Media Section (Video/Hero) -->
       <div class="hero-media-container animate-fade-in">
-        <div v-if="mediaType === 'youtube' || mediaType === 'vimeo'" class="ratio ratio-16x9 media-embed-wrapper w-100">
+        <div v-if="mediaType === 'youtube' || mediaType === 'vimeo'" class="ratio ratio-16x9 media-embed-wrapper w-100 position-relative">
           <iframe
             :src="embedUrl"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -155,16 +191,22 @@ const retryLoad = () => {
             class="glass-iframe"
             title="Project Video"
           ></iframe>
+          <button type="button" class="lightbox-expand-btn" data-testid="lightbox-open-video" aria-label="View video fullscreen" @click.stop="openLightbox(0)">
+            <Maximize2 style="width: 18px; height: 18px;" />
+          </button>
         </div>
-        <div v-else-if="mediaType === 'video'" class="ratio ratio-16x9 media-embed-wrapper">
+        <div v-else-if="mediaType === 'video'" class="ratio ratio-16x9 media-embed-wrapper position-relative">
           <video :src="project.mediaUrl" controls autoplay muted class="glass-video"></video>
+          <button type="button" class="lightbox-expand-btn" data-testid="lightbox-open-video" aria-label="View video fullscreen" @click.stop="openLightbox(0)">
+            <Maximize2 style="width: 18px; height: 18px;" />
+          </button>
         </div>
-        <div v-else-if="mediaType === 'image'" class="media-embed-wrapper" style="height: 50vh;">
+        <div v-else-if="mediaType === 'image'" class="media-embed-wrapper cursor-zoom-in" style="height: 50vh;" @click="openLightbox(0)">
           <img :src="project.mediaUrl" alt="Project Media" class="glass-iframe" style="object-fit: contain;">
         </div>
         <div v-else-if="heroImages.length > 1" class="hero-image-bg" data-testid="hero-carousel">
           <div class="hero-overlay"></div>
-          <img :src="heroImages[heroIndex]" alt="Project image" class="hero-carousel-img">
+          <img :src="heroImages[heroIndex]" alt="Project image" class="hero-carousel-img cursor-zoom-in" @click="openLightbox(heroIndex)">
           <button type="button" class="hero-nav-btn hero-nav-prev" data-testid="hero-prev" aria-label="Previous image" @click="heroPrev">
             <ChevronLeft style="width: 20px; height: 20px;" />
           </button>
@@ -184,7 +226,7 @@ const retryLoad = () => {
           </div>
           <span class="hero-counter">{{ heroIndex + 1 }} / {{ heroImages.length }}</span>
         </div>
-        <div v-else :style="{ backgroundImage: `url(${heroImages[0] || ''})` }" class="hero-image-bg">
+        <div v-else :style="{ backgroundImage: `url(${heroImages[0] || ''})` }" class="hero-image-bg" :class="{ 'cursor-zoom-in': heroImages.length }" @click="heroImages.length && openLightbox(0)">
           <div class="hero-overlay"></div>
         </div>
       </div>
@@ -222,6 +264,17 @@ const retryLoad = () => {
             </ul>
           </div>
 
+          <!-- §27f Project facts (only attributes the owner set) -->
+          <div v-if="projectFacts.length" class="project-facts mb-4 mx-auto" data-testid="project-facts" style="max-width: 720px;">
+            <div class="row small">
+              <div v-for="fact in projectFacts" :key="fact.label" class="col-md-6 mb-1 text-start">
+                <strong>{{ fact.label }}:</strong>
+                <a v-if="fact.href" :href="fact.href" target="_blank" rel="noopener noreferrer">{{ fact.value }}</a>
+                <template v-else>{{ fact.value }}</template>
+              </div>
+            </div>
+          </div>
+
           <!-- Links Section -->
           <div class="d-flex flex-wrap justify-content-center gap-3 mb-5">
             <a v-if="project.liveUrl" :href="project.liveUrl"
@@ -233,6 +286,11 @@ const retryLoad = () => {
                class="btn glass-btn btn-lg interactive-lift"
                target="_blank">
               <Github class="me-2" /> Source Code
+            </a>
+            <a v-if="project.blogPostUrl" :href="project.blogPostUrl"
+               class="btn glass-btn btn-lg interactive-lift"
+               target="_blank" rel="noopener noreferrer" data-testid="blog-post-link">
+              <BookOpen class="me-2" /> Read the Write-up
             </a>
             <!-- LinkedIn Share Button -->
             <button class="btn glass-btn btn-lg interactive-lift" @click="shareOnLinkedIn">
@@ -257,6 +315,39 @@ const retryLoad = () => {
     <div v-else-if="!pending" class="container py-5">
       <!-- ... not found content ... -->
     </div>
+
+    <!-- §27f: clean fullscreen lightbox — media only, no gradient overlay -->
+    <div v-if="lightboxOpen" class="project-lightbox" data-testid="project-lightbox" role="dialog" aria-modal="true" aria-label="Project media viewer" @click.self="closeLightbox">
+      <button type="button" class="lightbox-close-btn" data-testid="lightbox-close" aria-label="Close viewer" @click="closeLightbox">
+        <X style="width: 22px; height: 22px;" />
+      </button>
+
+      <template v-if="mediaType === 'youtube' || mediaType === 'vimeo'">
+        <iframe
+          :src="embedUrl"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowfullscreen
+          class="lightbox-frame"
+          title="Project Video"
+        ></iframe>
+      </template>
+      <template v-else-if="mediaType === 'video'">
+        <video :src="project?.mediaUrl" controls autoplay class="lightbox-frame"></video>
+      </template>
+      <template v-else>
+        <img :src="lightboxImages[lightboxIndex]" alt="Project image" class="lightbox-img">
+        <template v-if="lightboxImages.length > 1">
+          <button type="button" class="lightbox-nav-btn lightbox-nav-prev" data-testid="lightbox-prev" aria-label="Previous image" @click.stop="lightboxPrev">
+            <ChevronLeft style="width: 24px; height: 24px;" />
+          </button>
+          <button type="button" class="lightbox-nav-btn lightbox-nav-next" data-testid="lightbox-next" aria-label="Next image" @click.stop="lightboxNext">
+            <ChevronRight style="width: 24px; height: 24px;" />
+          </button>
+          <span class="lightbox-counter">{{ lightboxIndex + 1 }} / {{ lightboxImages.length }}</span>
+        </template>
+      </template>
+    </div>
+
   </div>
 </template>
 
@@ -265,7 +356,7 @@ const retryLoad = () => {
  * Icons and components ported from ProjectDetailsPage.vue (lucide-vue-next).
  */
 import SkillBadge from '~/components/SkillBadge.vue';
-import { AlertTriangle, RefreshCw, ExternalLink, Github, Linkedin, Share2, ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-vue-next';
+import { AlertTriangle, RefreshCw, ExternalLink, Github, Linkedin, Share2, ArrowLeft, ChevronLeft, ChevronRight, BookOpen, Maximize2, X } from 'lucide-vue-next';
 
 export default {
   components: {
@@ -279,6 +370,9 @@ export default {
     ArrowLeft,
     ChevronLeft,
     ChevronRight,
+    BookOpen,
+    Maximize2,
+    X,
   },
 };
 </script>
@@ -360,6 +454,90 @@ export default {
   padding: 2px 10px;
   border-radius: 999px;
 }
+
+/* §27f: clean fullscreen lightbox — media only, no overlay chrome */
+.project-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(0, 0, 0, 0.94);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.lightbox-img {
+  max-width: 96vw;
+  max-height: 92vh;
+  object-fit: contain;
+}
+.lightbox-frame {
+  width: min(1100px, 96vw);
+  aspect-ratio: 16 / 9;
+  max-height: 92vh;
+  border: none;
+}
+.lightbox-close-btn {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  cursor: pointer;
+}
+.lightbox-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  cursor: pointer;
+}
+.lightbox-nav-prev { left: 16px; }
+.lightbox-nav-next { right: 16px; }
+.lightbox-counter {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fff;
+  font-size: 0.9rem;
+  background: rgba(0, 0, 0, 0.5);
+  padding: 3px 12px;
+  border-radius: 999px;
+}
+.lightbox-expand-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  cursor: pointer;
+}
+.cursor-zoom-in { cursor: zoom-in; }
 
 .media-embed-wrapper {
   max-height: 70vh; /* Don't take up too much vertical space */

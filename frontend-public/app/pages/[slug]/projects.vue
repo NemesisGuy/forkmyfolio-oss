@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { firstProjectImage } from '#shared/utils/projectImages';
+import { projectStatusLabel, projectFactRows } from '#shared/utils/projectFacts';
 
 const route = useRoute();
 const slug = route.params.slug as string;
@@ -37,6 +38,17 @@ interface AdditionalProject {
   techStack?: string;
   liveUrl?: string;
   repoUrl?: string;
+  blogPostUrl?: string;
+  status?: string;
+  startedAt?: string;
+  endedAt?: string;
+  licenseType?: string;
+  ownershipType?: string;
+  activeUsers?: string;
+  testCount?: number;
+  coveragePercent?: number;
+  performanceNote?: string;
+  architectureNote?: string;
   displayOrder?: number;
   visible?: boolean;
 }
@@ -219,7 +231,9 @@ onMounted(async () => {
                 </div>
               </div>
               <div class="card-body d-flex flex-column">
-                <h5 class="card-title glass-title">{{ project.title }}</h5>
+                <h5 class="card-title glass-title">{{ project.title }}
+            <span v-if="projectStatusLabel(project)" class="badge bg-secondary ms-2 align-middle" style="font-size: 0.6rem;">{{ projectStatusLabel(project) }}</span>
+          </h5>
                 <p class="card-text small glass-description">
                   {{
                     project.description?.substring(0, 180)
@@ -294,9 +308,16 @@ onMounted(async () => {
                 </h3>
                 <p v-if="project.summary" class="small glass-description mb-1">{{ project.summary }}</p>
                 <small v-if="project.techStack" class="text-muted">{{ project.techStack }}</small>
+                <div v-if="projectFactRows(project).length" class="small text-muted">
+                  {{ projectFactRows(project).map(f => f.value).join(' · ') }}
+                </div>
               </div>
-              <a v-if="project.repoUrl" :href="project.repoUrl" target="_blank" rel="noopener noreferrer"
-                 class="small flex-shrink-0">Repo</a>
+              <span class="d-flex gap-3 flex-shrink-0">
+                <a v-if="project.repoUrl" :href="project.repoUrl" target="_blank" rel="noopener noreferrer"
+                   class="small">Repo</a>
+                <a v-if="project.blogPostUrl" :href="project.blogPostUrl" target="_blank" rel="noopener noreferrer"
+                   class="small" data-testid="additional-blog-link">Write-up</a>
+              </span>
             </div>
           </li>
         </ul>

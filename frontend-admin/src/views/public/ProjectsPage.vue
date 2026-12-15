@@ -74,7 +74,9 @@
                 </div>
               </div>
               <div class="card-body d-flex flex-column">
-                <h5 class="card-title glass-title">{{ project.title }}</h5>
+                <h5 class="card-title glass-title">{{ project.title }}
+            <span v-if="projectStatusLabel(project)" class="badge bg-secondary ms-2 align-middle" style="font-size: 0.6rem;">{{ projectStatusLabel(project) }}</span>
+          </h5>
                 <div class="card-text small glass-description">
                   {{
                     project.description?.substring(0, 180)
@@ -148,6 +150,7 @@ import SkillBadge from '@/components/common/SkillBadge.vue';
 import type { Project, Portfolio, User, Skill } from '@/types';
 import { getThumbnailUrl } from '@/utils/mediaUtils';
 import { firstProjectImage } from '@/utils/projectImages';
+import { projectStatusLabel } from '@/utils/projectFacts';
 
 // Use the central store for all data
 const {portfolio, isLoading, error, currentSlug} = usePublicPortfolioStore();

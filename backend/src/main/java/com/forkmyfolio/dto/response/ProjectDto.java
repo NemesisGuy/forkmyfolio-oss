@@ -31,6 +31,23 @@ public class ProjectDto {
     @Schema(description = "URL to the live deployment of the project.", example = "https://my-awesome-app.com")
     private String liveUrl;
 
+    @Schema(description = "URL to a blog post / article / write-up about the project.", example = "https://example.com/blog/my-project")
+    private String blogPostUrl;
+
+    // §27f attribute groups (all optional; null = unspecified).
+    private com.forkmyfolio.model.enums.ProjectStatus status;
+    private java.time.LocalDate startedAt;
+    private java.time.LocalDate endedAt;
+    private com.forkmyfolio.model.enums.LicenseType licenseType;
+    private String licenseUrl;
+    private com.forkmyfolio.model.enums.OwnershipType ownershipType;
+    private String activeUsers;
+    private Integer testCount;
+    private Integer coveragePercent;
+    private String performanceNote;
+    private String architectureNote;
+
+
     @Schema(description = "URL to an image representing the project.", example = "https://cdn.images.com/my-awesome-app.png")
     private String imageUrl;
 

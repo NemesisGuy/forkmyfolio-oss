@@ -454,6 +454,17 @@ public final class TemplateSupport {
             }
             doc.add(titleLine);
 
+            // §27f: optional attribute facts line (status/period/license/…)
+            String facts = projectFactsLine(proj);
+            if (facts != null) {
+                Paragraph factsLine = new Paragraph(facts,
+                        font(theme.itemSubtitleFont(), 9, theme.subtleColor()));
+                factsLine.setIndentationLeft(12);
+                factsLine.setSpacingBefore(1);
+                factsLine.setSpacingAfter(2);
+                doc.add(factsLine);
+            }
+
             // BRIEF mode: the long-form description is intentionally omitted.
             if (!brief && proj.getDescription() != null && !proj.getDescription().isBlank()) {
                 Paragraph description = new Paragraph(proj.getDescription(),
@@ -545,6 +556,19 @@ public final class TemplateSupport {
                 repo.setAnchor(project.getRepoUrl().trim());
                 repo.setUnderline(1f, -2);
                 bullet.add(repo);
+            }
+            if (project.getBlogPostUrl() != null && !project.getBlogPostUrl().isBlank()) {
+                bullet.add(new Chunk(" · Write-up: ", font(theme.bodyFont(), 10, theme.subtleColor())));
+                Chunk blog = new Chunk(project.getBlogPostUrl().trim(),
+                        font(theme.bodyFont(), 10, theme.accentColor()));
+                blog.setAnchor(project.getBlogPostUrl().trim());
+                blog.setUnderline(1f, -2);
+                bullet.add(blog);
+            }
+            String additionalFacts = additionalFactsLine(project);
+            if (additionalFacts != null) {
+                bullet.add(new Chunk(" · " + additionalFacts,
+                        font(theme.itemSubtitleFont(), 9, theme.subtleColor())));
             }
             doc.add(bullet);
         }
@@ -1067,12 +1091,115 @@ public final class TemplateSupport {
         return contact;
     }
 
+    /**
+     * §27f: one-line attribute facts for a project (status · period ·
+     * license · ownership · users · tests · coverage · performance ·
+     * architecture), or null when no attributes are set.
+     */
+    static String projectFactsLine(Project proj) {
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        if (proj.getStatus() != null) {
+            parts.add(prettyEnum(proj.getStatus().name()));
+        }
+        String period = formatPeriod(proj.getStartedAt(), proj.getEndedAt());
+        if (period != null) {
+            parts.add(period);
+        }
+        if (proj.getLicenseType() != null) {
+            parts.add("License: " + prettyEnum(proj.getLicenseType().name()));
+        }
+        if (proj.getOwnershipType() != null) {
+            parts.add(prettyEnum(proj.getOwnershipType().name()) + " project");
+        }
+        if (proj.getActiveUsers() != null && !proj.getActiveUsers().isBlank()) {
+            parts.add(proj.getActiveUsers().trim() + " users");
+        }
+        if (proj.getTestCount() != null) {
+            parts.add(proj.getTestCount() + " tests");
+        }
+        if (proj.getCoveragePercent() != null) {
+            parts.add(proj.getCoveragePercent() + "% coverage");
+        }
+        if (proj.getPerformanceNote() != null && !proj.getPerformanceNote().isBlank()) {
+            parts.add(proj.getPerformanceNote().trim());
+        }
+        if (proj.getArchitectureNote() != null && !proj.getArchitectureNote().isBlank()) {
+            parts.add(proj.getArchitectureNote().trim());
+        }
+        return parts.isEmpty() ? null : String.join(" · ", parts);
+    }
+
+    static String additionalFactsLine(AdditionalProject proj) {
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        if (proj.getStatus() != null) {
+            parts.add(prettyEnum(proj.getStatus().name()));
+        }
+        String period = formatPeriod(proj.getStartedAt(), proj.getEndedAt());
+        if (period != null) {
+            parts.add(period);
+        }
+        if (proj.getLicenseType() != null) {
+            parts.add("License: " + prettyEnum(proj.getLicenseType().name()));
+        }
+        if (proj.getOwnershipType() != null) {
+            parts.add(prettyEnum(proj.getOwnershipType().name()) + " project");
+        }
+        if (proj.getActiveUsers() != null && !proj.getActiveUsers().isBlank()) {
+            parts.add(proj.getActiveUsers().trim() + " users");
+        }
+        if (proj.getTestCount() != null) {
+            parts.add(proj.getTestCount() + " tests");
+        }
+        if (proj.getCoveragePercent() != null) {
+            parts.add(proj.getCoveragePercent() + "% coverage");
+        }
+        if (proj.getPerformanceNote() != null && !proj.getPerformanceNote().isBlank()) {
+            parts.add(proj.getPerformanceNote().trim());
+        }
+        if (proj.getArchitectureNote() != null && !proj.getArchitectureNote().isBlank()) {
+            parts.add(proj.getArchitectureNote().trim());
+        }
+        return parts.isEmpty() ? null : String.join(" · ", parts);
+    }
+
+    static String formatPeriod(java.time.LocalDate start, java.time.LocalDate end) {
+        if (start == null && end == null) {
+            return null;
+        }
+        java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter
+                .ofPattern("MMM yyyy", java.util.Locale.ENGLISH);
+        if (start != null && end != null) {
+            return start.format(fmt) + " – " + end.format(fmt);
+        }
+        return start != null ? start.format(fmt) + " – Present" : "Until " + end.format(fmt);
+    }
+
+    static String prettyEnum(String name) {
+        // Acronym licenses must not become "Mit"/"Bsd".
+        return switch (name) {
+            case "MIT" -> "MIT";
+            case "APACHE_2" -> "Apache 2.0";
+            case "GPL_V3" -> "GPL-3.0";
+            case "BSD" -> "BSD";
+            case "ISC" -> "ISC";
+            default -> {
+                String compact = name.replace('_', ' ');
+                yield compact.isEmpty() ? compact
+                        : compact.substring(0, 1).toUpperCase(java.util.Locale.ENGLISH)
+                                + compact.substring(1).toLowerCase(java.util.Locale.ENGLISH);
+            }
+        };
+    }
+
     private static String primaryUrl(Project proj) {
         if (proj.getLiveUrl() != null && !proj.getLiveUrl().isBlank()) {
             return proj.getLiveUrl();
         }
         if (proj.getRepoUrl() != null && !proj.getRepoUrl().isBlank()) {
             return proj.getRepoUrl();
+        }
+        if (proj.getBlogPostUrl() != null && !proj.getBlogPostUrl().isBlank()) {
+            return proj.getBlogPostUrl();
         }
         return null;
     }

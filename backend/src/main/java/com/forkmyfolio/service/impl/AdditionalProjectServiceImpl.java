@@ -47,6 +47,7 @@ public class AdditionalProjectServiceImpl implements AdditionalProjectService {
     @Transactional
     @CacheEvict(value = "publicPortfolios", key = "#owner.slug")
     public AdditionalProject createAdditionalProject(AdditionalProject project, User owner) {
+        validatePeriod(project.getStartedAt(), project.getEndedAt());
         project.setUser(owner);
         if (project.getDisplayOrder() == null) {
             project.setDisplayOrder(0);
@@ -64,11 +65,31 @@ public class AdditionalProjectServiceImpl implements AdditionalProjectService {
         existing.setTechStack(projectWithUpdates.getTechStack());
         existing.setLiveUrl(projectWithUpdates.getLiveUrl());
         existing.setRepoUrl(projectWithUpdates.getRepoUrl());
+        existing.setBlogPostUrl(projectWithUpdates.getBlogPostUrl());
+        validatePeriod(projectWithUpdates.getStartedAt(), projectWithUpdates.getEndedAt());
+        existing.setStatus(projectWithUpdates.getStatus());
+        existing.setStartedAt(projectWithUpdates.getStartedAt());
+        existing.setEndedAt(projectWithUpdates.getEndedAt());
+        existing.setLicenseType(projectWithUpdates.getLicenseType());
+        existing.setLicenseUrl(projectWithUpdates.getLicenseUrl());
+        existing.setOwnershipType(projectWithUpdates.getOwnershipType());
+        existing.setActiveUsers(projectWithUpdates.getActiveUsers());
+        existing.setTestCount(projectWithUpdates.getTestCount());
+        existing.setCoveragePercent(projectWithUpdates.getCoveragePercent());
+        existing.setPerformanceNote(projectWithUpdates.getPerformanceNote());
+        existing.setArchitectureNote(projectWithUpdates.getArchitectureNote());
         existing.setVisible(projectWithUpdates.isVisible());
         if (projectWithUpdates.getDisplayOrder() != null) {
             existing.setDisplayOrder(projectWithUpdates.getDisplayOrder());
         }
         return additionalProjectRepository.save(existing);
+    }
+
+    /** §27f: an ended-before-started period is a client error, not data. */
+    private void validatePeriod(java.time.LocalDate startedAt, java.time.LocalDate endedAt) {
+        if (startedAt != null && endedAt != null && endedAt.isBefore(startedAt)) {
+            throw new IllegalArgumentException("Project end date cannot be before its start date.");
+        }
     }
 
     @Override

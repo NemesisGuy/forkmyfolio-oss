@@ -49,6 +49,90 @@
                      placeholder="https://github.com/..."
                      type="url">
             </div>
+            <div class="col-md-6">
+              <label class="form-label" for="projectBlogPostUrl">Blog Post / Article URL</label>
+              <input id="projectBlogPostUrl" v-model="formState.blogPostUrl" class="form-control"
+                     placeholder="https://yourblog.com/my-project-writeup"
+                     type="url">
+            </div>
+
+            <!-- §27f attribute groups (all optional) -->
+            <div class="col-12">
+              <hr class="my-3">
+              <label class="form-label fw-semibold">Project details (optional)</label>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="projectStatus">Status</label>
+              <select id="projectStatus" v-model="formState.status" class="form-select">
+                <option value="">Not specified</option>
+                <option value="PLANNED">Planned</option>
+                <option value="ONGOING">Ongoing</option>
+                <option value="PROTOTYPE">Prototype</option>
+                <option value="BETA">Beta</option>
+                <option value="COMPLETED">Completed</option>
+                <option value="ARCHIVED">Archived</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="projectOwnership">Ownership</label>
+              <select id="projectOwnership" v-model="formState.ownershipType" class="form-select">
+                <option value="">Not specified</option>
+                <option value="PERSONAL">Personal project</option>
+                <option value="EMPLOYER">Employer</option>
+                <option value="CLIENT">Client work</option>
+                <option value="COMMUNITY">Community / open source</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="projectLicense">License</label>
+              <select id="projectLicense" v-model="formState.licenseType" class="form-select">
+                <option value="">Not specified</option>
+                <option value="MIT">MIT</option>
+                <option value="APACHE_2">Apache 2.0</option>
+                <option value="GPL_V3">GPL-3.0</option>
+                <option value="BSD">BSD</option>
+                <option value="ISC">ISC</option>
+                <option value="PROPRIETARY">Proprietary / closed source</option>
+                <option value="ALL_RIGHTS_RESERVED">All rights reserved</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="projectLicenseUrl">License URL</label>
+              <input id="projectLicenseUrl" v-model="formState.licenseUrl" class="form-control"
+                     placeholder="https://github.com/you/project/blob/main/LICENSE" type="url">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="projectActiveUsers">Active users</label>
+              <input id="projectActiveUsers" v-model="formState.activeUsers" class="form-control"
+                     placeholder="Measured figure, e.g. 50k+ weekly (estimates marked ~)" type="text">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="projectStartedAt">Started</label>
+              <input id="projectStartedAt" v-model="formState.startedAt" class="form-control" type="date">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="projectEndedAt">Ended</label>
+              <input id="projectEndedAt" v-model="formState.endedAt" class="form-control" type="date">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="projectTestCount">Test count</label>
+              <input id="projectTestCount" v-model.number="formState.testCount" class="form-control" min="0" type="number">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="projectCoverage">Coverage %</label>
+              <input id="projectCoverage" v-model.number="formState.coveragePercent" class="form-control" max="100" min="0" type="number">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="projectPerformanceNote">Performance</label>
+              <input id="projectPerformanceNote" v-model="formState.performanceNote" class="form-control"
+                     placeholder="e.g. p95 &lt; 200ms at 1k RPS" type="text">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="projectArchitectureNote">Architecture</label>
+              <input id="projectArchitectureNote" v-model="formState.architectureNote" class="form-control"
+                     placeholder="e.g. Spring Boot + PostgreSQL + Redis" type="text">
+            </div>
 
             <!-- Key Features (Phase 7.4 §6): ordered structured bullets -->
             <div class="col-12">
@@ -146,6 +230,18 @@ const getInitialFormState = () => ({
   description: '',
   repoUrl: '',
   liveUrl: '',
+  blogPostUrl: '',
+  status: '',
+  startedAt: '',
+  endedAt: '',
+  licenseType: '',
+  licenseUrl: '',
+  ownershipType: '',
+  activeUsers: '',
+  testCount: null as number | null,
+  coveragePercent: null as number | null,
+  performanceNote: '',
+  architectureNote: '',
   imageUrl: '',
   mediaUrl: '',
   displayOrder: 100,
@@ -201,7 +297,16 @@ const submitForm = () => {
   const cleanedFeatures = formState.keyFeatures
       .map((f) => f.trim())
       .filter((f) => f.length > 0);
-  emit('save', {...formState, keyFeatures: cleanedFeatures});
+  // §27f: empty numeric inputs must not serialize as ""/NaN for Integer fields.
+  const numOrUndefined = (v: unknown) =>
+    v === '' || v === null || v === undefined || (typeof v === 'number' && Number.isNaN(v))
+      ? undefined : Number(v);
+  emit('save', {
+    ...formState,
+    keyFeatures: cleanedFeatures,
+    testCount: numOrUndefined(formState.testCount),
+    coveragePercent: numOrUndefined(formState.coveragePercent),
+  });
 };
 
 /**

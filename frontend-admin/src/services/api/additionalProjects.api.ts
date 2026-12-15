@@ -16,6 +16,20 @@ export interface AdditionalProject {
   techStack?: string;
   liveUrl?: string;
   repoUrl?: string;
+  /** §27f: blog post / article / write-up about this project. */
+  blogPostUrl?: string;
+  /** §27f attribute groups (all optional). */
+  status?: string;
+  startedAt?: string;
+  endedAt?: string;
+  licenseType?: string;
+  licenseUrl?: string;
+  ownershipType?: string;
+  activeUsers?: string;
+  testCount?: number;
+  coveragePercent?: number;
+  performanceNote?: string;
+  architectureNote?: string;
   displayOrder: number;
   visible: boolean;
 }
@@ -26,6 +40,18 @@ export interface CreateAdditionalProjectRequest {
   techStack?: string;
   liveUrl?: string;
   repoUrl?: string;
+  blogPostUrl?: string;
+  status?: string;
+  startedAt?: string;
+  endedAt?: string;
+  licenseType?: string;
+  licenseUrl?: string;
+  ownershipType?: string;
+  activeUsers?: string;
+  testCount?: number;
+  coveragePercent?: number;
+  performanceNote?: string;
+  architectureNote?: string;
   displayOrder?: number;
   visible?: boolean;
 }
