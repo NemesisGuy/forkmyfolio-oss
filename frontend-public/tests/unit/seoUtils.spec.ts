@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   SITE_NAME,
   originFromHeaders,
+  resolveOrigin,
   normalizePath,
   absoluteUrl,
   truncate,
@@ -230,6 +231,11 @@ describe('sitemap.xml (public-only URLs)', () => {
     expect(xml).toContain('<loc>https://site.com/jane-doe</loc>');
     expect(xml).toContain('<lastmod>2026-01-02</lastmod>');
     expect(xml).toContain('<loc>https://site.com/john-smith</loc>');
+    // §27j: section pages are offered explicitly (link discovery alone left
+    // /<slug>/projects out of Google's index for months on prod).
+    for (const section of ['projects', 'skills', 'experience', 'testimonials', 'qualifications', 'contact']) {
+      expect(xml).toContain(`<loc>https://site.com/jane-doe/${section}</loc>`);
+    }
     expect(xml).not.toContain('lastmod></lastmod>'); // no empty lastmod tags
   });
 
@@ -243,7 +249,8 @@ describe('sitemap.xml (public-only URLs)', () => {
       ],
       'https://site.com',
     );
-    expect(xml.match(/ok-slug/g)).toHaveLength(1);
+    // Root profile URL appears exactly once (sections reuse the slug).
+    expect(xml.match(/<loc>https:\/\/site\.com\/ok-slug<\/loc>/g)).toHaveLength(1);
     expect(xml).not.toContain('..');
   });
 
@@ -251,6 +258,25 @@ describe('sitemap.xml (public-only URLs)', () => {
     const xml = buildSitemapXml([{ slug: 'a&b' }], 'https://site.com');
     expect(xml).not.toContain('a&amp;b');
     expect(xml).not.toContain('a&b');
+  });
+});
+
+// --- §27j: configured origin wins over forwarded headers ---
+
+describe('resolveOrigin (§27j)', () => {
+  it('configured site URL wins over http-downgraded forwarded headers', () => {
+    expect(resolveOrigin('https://forkmyfolio.example.com', { host: 'forkmyfolio.example.com', 'x-forwarded-proto': 'http' }))
+      .toBe('https://forkmyfolio.example.com');
+  });
+
+  it('strips trailing slashes from the configured URL', () => {
+    expect(resolveOrigin('https://example.com///', { host: 'h' })).toBe('https://example.com');
+  });
+
+  it('falls back to forwarded headers when unconfigured', () => {
+    expect(resolveOrigin('', { host: 'example.com', 'x-forwarded-proto': 'https' })).toBe('https://example.com');
+    expect(resolveOrigin(undefined, { host: 'example.com' })).toBe('http://example.com');
+    expect(resolveOrigin(null, {})).toBeNull();
   });
 });
 

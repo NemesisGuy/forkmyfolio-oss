@@ -68,6 +68,23 @@ export function originFromHeaders(headers: ForwardedHeaders): string | null {
   return `${proto}://${host}`;
 }
 
+/**
+ * §27j: canonical public origin for absolute URLs (canonical link, og:url,
+ * JSON-LD, sitemap, robots). An explicitly configured site URL
+ * (NUXT_PUBLIC_SITE_URL) always wins over forwarded headers — header-derived
+ * origins silently degrade to http:// when any proxy hop rewrites
+ * X-Forwarded-Proto to its internal scheme (observed on prod: sitemap and
+ * og:url advertised http:// while the site is served over https).
+ */
+export function resolveOrigin(
+  configured: string | null | undefined,
+  headers: ForwardedHeaders,
+): string | null {
+  const c = configured?.trim();
+  if (c) return c.replace(/\/+$/, '');
+  return originFromHeaders(headers);
+}
+
 /** Strips trailing slashes (root "/" is preserved as "/"). */
 export function normalizePath(path: string): string {
   if (!path) return '/';
@@ -389,11 +406,24 @@ function escapeXml(value: string): string {
     .replace(/'/g, '&apos;');
 }
 
+/** Public section pages listed in the sitemap for every profile (§27j). */
+export const PROFILE_SECTION_PATHS = [
+  'projects',
+  'skills',
+  'experience',
+  'testimonials',
+  'qualifications',
+  'contact',
+] as const;
+
 /**
  * sitemap.xml containing ONLY genuinely public, indexable URLs: the
- * marketing landing page and each public portfolio's landing page. Section
- * pages are crawlable via links and intentionally omitted (thin content,
- * keeps the sitemap clean). Entries are XML-escaped and deduplicated.
+ * marketing landing page and each public portfolio's landing + section
+ * pages. §27j: section pages were previously omitted on the assumption
+ * crawlers would discover them via links — in practice /<slug>/projects
+ * stayed out of Google's index for months while /skills and
+ * /qualifications were picked up, so the sitemap now offers every section
+ * explicitly. Entries are XML-escaped and deduplicated.
  */
 export function buildSitemapXml(entries: SitemapEntry[], origin: string): string {
   const seen = new Set<string>();
@@ -411,6 +441,9 @@ export function buildSitemapXml(entries: SitemapEntry[], origin: string): string
     const slug = (e?.slug || '').trim();
     if (!slug || /[^a-zA-Z0-9-_]/.test(slug)) continue; // defensive: slugs are URL-safe by contract
     push(`${origin}/${encodeURIComponent(slug)}`, sitemapDate(e.updatedAt));
+    for (const section of PROFILE_SECTION_PATHS) {
+      push(`${origin}/${encodeURIComponent(slug)}/${section}`, sitemapDate(e.updatedAt));
+    }
   }
 
   return [

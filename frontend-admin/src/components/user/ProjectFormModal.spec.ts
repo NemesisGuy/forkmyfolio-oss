@@ -106,6 +106,33 @@ describe('ProjectFormModal key features (Phase 7.4 §6)', () => {
     expect(payload.architectureStyles).toEqual(expect.arrayContaining(['MICROSERVICES', 'KUBERNETES']));
   });
 
+  // §27i: the API returns null for unset attribute fields and the edit
+  // watcher copies nulls into formState. Save must not throw — previously
+  // textOrUndefined(null) crashed with TypeError before emit, so no PUT
+  // fired and every edit was silently lost (owner staging, v1.4.8.12).
+  // Also pins architectureStyles population on open (reopen shows ticks).
+  it('save with null attribute fields emits clean payload (no trim crash)', async () => {
+    const wrapper = mountModal();
+    await openForEdit(wrapper, {
+      ...baseProject,
+      status: null, licenseType: null, ownershipType: null,
+      licenseUrl: null, activeUsers: null, performanceNote: null,
+      architectureNote: null, startedAt: null, endedAt: null,
+      blogPostUrl: null, architectureStyles: ['MICROSERVICES'],
+    } as unknown as Project);
+
+    expect((wrapper.find('#project-arch-MICROSERVICES').element as HTMLInputElement).checked).toBe(true);
+
+    await wrapper.find('#project-arch-KUBERNETES').setValue(true);
+    await saveButton(wrapper)!.trigger('click');
+
+    const payload = wrapper.emitted('save')![0][0] as Record<string, unknown>;
+    expect(payload.status).toBeUndefined();
+    expect(payload.licenseType).toBeUndefined();
+    expect(payload.blogPostUrl).toBeUndefined();
+    expect(payload.architectureStyles).toEqual(expect.arrayContaining(['MICROSERVICES', 'KUBERNETES']));
+  });
+
   it('shows the empty-state hint for projects without key features', async () => {
     const wrapper = mountModal();
     await openForEdit(wrapper, { ...baseProject, keyFeatures: [] });

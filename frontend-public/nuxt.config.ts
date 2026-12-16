@@ -41,7 +41,12 @@ export default defineNuxtConfig({
       // (set in the PRODUCTION compose) allows indexing; dev/staging compose
       // sets "false" and gets Disallow-all robots.txt, noindex meta,
       // X-Robots-Tag headers and a 404ing sitemap.
-      indexable: process.env.NUXT_PUBLIC_INDEXABLE || 'false'
+      indexable: process.env.NUXT_PUBLIC_INDEXABLE || 'false',
+      // §27j: canonical public origin (e.g. https://forkmyfolio.example.com).
+      // Wins over X-Forwarded-* headers for canonical/og/sitemap/robots URLs
+      // so a proxy hop that rewrites the proto can never downgrade them to
+      // http://. Empty = fall back to forwarded headers.
+      siteUrl: process.env.NUXT_PUBLIC_SITE_URL || ''
     },
     apiBaseUrl: process.env.NUXT_API_BASE_URL || 'http://app:8080/api/v1'
   }

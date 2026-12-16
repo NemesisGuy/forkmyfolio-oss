@@ -80,10 +80,13 @@ export function usePortfolioSeo(input: PortfolioSeoInput) {
   // Deny-by-default: only an explicit "true" makes the deployment indexable.
   const indexable = String(config.public.indexable ?? 'false').toLowerCase() === 'true';
 
-  // Origin: SSR request headers first (proxy/Cloudflare aware), client origin
-  // as the CSR fallback. Only relevant server-side for crawlers.
+  // Origin: configured site URL first (§27j — header-derived origins degrade
+  // to http:// behind proxies that rewrite X-Forwarded-Proto), then SSR
+  // request headers (proxy/Cloudflare aware), client origin as CSR fallback.
   const headers = import.meta.server ? useRequestHeaders(['host', 'x-forwarded-proto']) : {};
   const origin = computed(() => {
+    const configured = String(config.public.siteUrl ?? '').trim().replace(/\/+$/, '');
+    if (configured) return configured;
     const fromHeaders = originFromHeaders(headers as any);
     if (fromHeaders) return fromHeaders;
     if (!import.meta.server && typeof window !== 'undefined') return window.location.origin;

@@ -1,4 +1,4 @@
-import { buildSitemapXml, type SitemapEntry } from '#shared/utils/seo';
+import { buildSitemapXml, resolveOrigin, type SitemapEntry } from '#shared/utils/seo';
 
 /**
  * @file server/routes/sitemap.xml.ts
@@ -50,7 +50,12 @@ export default defineEventHandler(async (event) => {
 
   const host = getRequestHost(event, { xForwardedHost: true });
   const proto = getRequestProtocol(event, { xForwardedProto: true });
-  const origin = `${proto}://${host}`;
+  // §27j: configured site URL wins (forwarded proto may be downgraded to
+  // http by a proxy hop; sitemap <loc> URLs must stay https on prod).
+  const origin = resolveOrigin(config.public.siteUrl as string | undefined, {
+    host,
+    'x-forwarded-proto': proto,
+  }) ?? `${proto}://${host}`;
 
   const entries = await fetchPublicSummaries();
 

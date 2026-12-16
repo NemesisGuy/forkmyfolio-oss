@@ -335,7 +335,12 @@ const refreshPublicData = async () => {
 };
 
 // Blank optional fields are omitted (undefined) rather than sent as "".
-const omitBlank = (value: string) => (value.trim() === '' ? undefined : value.trim());
+// Null-safe (§27i): API nulls must never reach .trim().
+const omitBlank = (value: unknown) => {
+  if (value === null || value === undefined) return undefined;
+  const t = String(value).trim();
+  return t === '' ? undefined : t;
+};
 const blankToUndefined = (value: string) => (value.trim() === '' ? undefined : value.trim());
 const numericOrUndefined = (value: string) => {
   const trimmed = value.trim();

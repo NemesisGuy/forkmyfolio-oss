@@ -317,7 +317,7 @@ const addFeature = () => {
 const submitForm = () => {
   // Trim + drop blank entries (the API rejects blank items with 400)
   const cleanedFeatures = formState.keyFeatures
-      .map((f) => f.trim())
+      .map((f) => (f ?? '').trim())
       .filter((f) => f.length > 0);
   // §27f: empty numeric inputs must not serialize as ""/NaN for Integer fields.
   const numOrUndefined = (v: unknown) =>
@@ -326,7 +326,14 @@ const submitForm = () => {
   // §27g follow-up: "Not specified" selects/dates submit "" — omit empty
   // optionals entirely (backend also tolerates "" now, but clean payloads
   // keep the contract obvious and never send "" to enum/date fields).
-  const textOrUndefined = (v: string) => (v.trim() === '' ? undefined : v.trim());
+  // Null-safe (§27i): the API returns null for unset fields and the edit
+  // watcher copies those nulls into formState — calling .trim() on them
+  // crashed every save with TypeError before the payload was emitted.
+  const textOrUndefined = (v: unknown) => {
+    if (v === null || v === undefined) return undefined;
+    const t = String(v).trim();
+    return t === '' ? undefined : t;
+  };
   emit('save', {
     ...formState,
     keyFeatures: cleanedFeatures,

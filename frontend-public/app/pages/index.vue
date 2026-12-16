@@ -8,7 +8,10 @@ import { SITE_NAME, buildWebSiteJsonLd, originFromHeaders } from '#shared/utils/
 useLandingAnalyticsTracking();
 
 const headers = import.meta.server ? useRequestHeaders(['host', 'x-forwarded-proto']) : {};
-const origin = originFromHeaders(headers as any)
+// §27j: configured site URL wins over forwarded headers (proto-downgrade safe).
+const configuredOrigin = String(useRuntimeConfig().public.siteUrl ?? '').trim().replace(/\/+$/, '');
+const origin = configuredOrigin
+  || originFromHeaders(headers as any)
   || (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000');
 
 useSeoMeta({

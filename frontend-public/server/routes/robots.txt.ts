@@ -1,4 +1,4 @@
-import { buildRobotsTxt } from '#shared/utils/seo';
+import { buildRobotsTxt, resolveOrigin } from '#shared/utils/seo';
 
 /**
  * @file server/routes/robots.txt.ts
@@ -13,7 +13,13 @@ export default defineEventHandler((event) => {
 
   const host = getRequestHost(event, { xForwardedHost: true });
   const proto = getRequestProtocol(event, { xForwardedProto: true });
-  const origin = host ? `${proto}://${host}` : null;
+  // §27j: configured site URL wins over forwarded headers (proto-downgrade safe).
+  const origin = host
+    ? (resolveOrigin(config.public.siteUrl as string | undefined, {
+        host,
+        'x-forwarded-proto': proto,
+      }) ?? `${proto}://${host}`)
+    : null;
 
   setHeader(event, 'Content-Type', 'text/plain; charset=utf-8');
   setHeader(event, 'Cache-Control', `public, max-age=${indexable ? 3600 : 300}`);

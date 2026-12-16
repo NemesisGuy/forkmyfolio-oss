@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.13] - 2026-12-16
+
+### 🐛 Fixes
+
+- **Project saves silently lost (null-trim crash, §27i).** The project
+  form's empty-field omission helper called `.trim()` on fields the API
+  returns as `null` (unset attributes), throwing a TypeError before the
+  save payload was emitted — no request fired, no success message, edits
+  silently discarded (hit architectural-styles saves on staging; affected
+  every project with any unset attribute field). Helpers are now
+  null-safe in both project forms. Regression pins: modal null-fields
+  save (unit), backend PUT round-trip (integration), and a Playwright
+  spec driving tick → save → success → reopen.
+- **Sitemap/origin correctness (§27j).** sitemap.xml now lists every
+  public section page per profile (projects/skills/experience/
+  testimonials/qualifications/contact) — previously only profile roots,
+  which left /<slug>/projects undiscovered by Google for months while
+  other sections were indexed via links. Absolute URLs (sitemap,
+  robots, og:url, JSON-LD) now prefer the configured
+  `NUXT_PUBLIC_SITE_URL` origin over forwarded headers: the inner proxy
+  rewrote X-Forwarded-Proto to its internal `http` scheme, so prod
+  advertised http:// URLs on an https site. Proxy templates now pass the
+  incoming forwarded proto through instead of clobbering it.
+
 ## [1.4.8.12] - 2026-12-15
 
 ### ✨ Features

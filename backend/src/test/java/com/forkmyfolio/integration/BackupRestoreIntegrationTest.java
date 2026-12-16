@@ -226,6 +226,59 @@ public class BackupRestoreIntegrationTest extends AbstractMySqlIntegrationTest {
                                 .andExpect(jsonPath("$.data.licenseType").doesNotExist());
         }
 
+        /**
+         * §27i: architectureStyles must survive a PUT update (not just
+         * create). Backend half of the round-trip pin — the frontend save
+         * crash that hid behind create-echo UAT is pinned in
+         * ProjectFormModal.spec (null-fields save).
+         */
+        @Test
+        void updateProject_architectureStyles_roundTrip() throws Exception {
+                MvcResult before = mockMvc.perform(get("/api/v1/me/projects")
+                                .header("Authorization", "Bearer " + jwt))
+                                .andExpect(status().isOk())
+                                .andReturn();
+                String uuid = null;
+                for (var node : objectMapper.readTree(before.getResponse().getContentAsString()).path("data")) {
+                        if (projectTitle.equals(node.path("title").asText())) {
+                                uuid = node.path("uuid").asText();
+                        }
+                }
+                assertThat(uuid).isNotBlank();
+
+                mockMvc.perform(put("/api/v1/me/projects/" + uuid)
+                                .header("Authorization", "Bearer " + jwt)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                {"title": "%s", "description": "Arch styles pin",
+                                                 "architectureStyles": ["MODULAR_MONOLITH", "EVENT_DRIVEN", "KUBERNETES"],
+                                                 "visible": true, "displayOrder": 3,
+                                                 "skills": [], "keyFeatures": []}
+                                                """.formatted(projectTitle)))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.data.architectureStyles[0]").value("MODULAR_MONOLITH"))
+                                .andExpect(jsonPath("$.data.architectureStyles[1]").value("EVENT_DRIVEN"))
+                                .andExpect(jsonPath("$.data.architectureStyles[2]").value("KUBERNETES"));
+
+                // Persisted, not just echoed: re-read via GET list.
+                MvcResult after = mockMvc.perform(get("/api/v1/me/projects")
+                                .header("Authorization", "Bearer " + jwt))
+                                .andExpect(status().isOk())
+                                .andReturn();
+                boolean found = false;
+                for (var node : objectMapper.readTree(after.getResponse().getContentAsString()).path("data")) {
+                        if (uuid.equals(node.path("uuid").asText())) {
+                                found = true;
+                                var styles = node.path("architectureStyles");
+                                assertThat(styles.isArray()).isTrue();
+                                assertThat(styles.size()).isEqualTo(3);
+                                assertThat(styles.get(0).asText()).isEqualTo("MODULAR_MONOLITH");
+                                assertThat(styles.get(2).asText()).isEqualTo("KUBERNETES");
+                        }
+                }
+                assertThat(found).isTrue();
+        }
+
         @Test
         void restore_roundTrip_isolatedToRestoringUser() throws Exception {
                 // A second, innocent user whose data restore must NOT touch:
