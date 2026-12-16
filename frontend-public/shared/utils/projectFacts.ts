@@ -64,10 +64,15 @@ export function formatDuration(start: Date, end: Date): string {
   return `${rest} month${rest === 1 ? '' : 's'}`;
 }
 
-export function formatProjectPeriod(startedAt?: string | null, endedAt?: string | null, now = new Date()): string | null {
+export function formatProjectPeriod(startedAt?: string | null, endedAt?: string | null, now = new Date(), status?: string | null): string | null {
   const start = startedAt ? parseDate(startedAt) : null;
   const end = endedAt ? parseDate(endedAt) : null;
   if (!start && !end) return null;
+  // §27k: a completed/archived project with no end date is not "still
+  // running" — show the start month only, no "– Present", no duration.
+  if (start && !end && (status === 'COMPLETED' || status === 'ARCHIVED')) {
+    return MONTH_FMT.format(start);
+  }
   const left = start ? MONTH_FMT.format(start) : '';
   const right = end ? MONTH_FMT.format(end) : 'Present';
   const base = start && end ? `${left} – ${right}` : start ? `${left} – Present` : `Until ${right}`;
@@ -75,6 +80,22 @@ export function formatProjectPeriod(startedAt?: string | null, endedAt?: string 
     return `${base} (${formatDuration(start, end ?? now)})`;
   }
   return base;
+}
+
+/**
+ * §27k: word-boundary truncation for list/card excerpts. Collapses
+ * whitespace, then cuts at the last space before the limit so excerpts
+ * never end mid-word ("Built wi…" -> "Built with …"). Falls back to a
+ * hard cut only when the first word itself exceeds the limit.
+ */
+export function truncateWords(text: string | null | undefined, max: number): string {
+  if (!text) return '';
+  const flat = text.replace(/\s+/g, ' ').trim();
+  if (flat.length <= max) return flat;
+  const cut = flat.slice(0, max);
+  const lastSpace = cut.lastIndexOf(' ');
+  const base = lastSpace >= Math.floor(max * 0.5) ? cut.slice(0, lastSpace) : cut;
+  return `${base.trimEnd()}…`;
 }
 
 const ARCHITECTURE_STYLE_LABELS: Record<string, string> = {
@@ -104,7 +125,7 @@ export function architectureStyleLabel(style: string): string {
 export function projectFactRows(project: ProjectFactSource): ProjectFactRow[] {
   const rows: ProjectFactRow[] = [];
   if (project.status) rows.push({ label: 'Status', value: prettyEnum(project.status) });
-  const period = formatProjectPeriod(project.startedAt, project.endedAt);
+  const period = formatProjectPeriod(project.startedAt, project.endedAt, new Date(), project.status);
   if (period) rows.push({ label: 'Period', value: period });
   if (project.ownershipType) rows.push({ label: 'Ownership', value: `${prettyEnum(project.ownershipType)} project` });
   if (project.licenseType) {

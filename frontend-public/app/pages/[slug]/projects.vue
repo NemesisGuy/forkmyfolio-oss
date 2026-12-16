@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { firstProjectImage } from '#shared/utils/projectImages';
-import { projectStatusLabel, projectFactRows, splitFeaturedProjects } from '#shared/utils/projectFacts';
+import { projectStatusLabel, projectFactRows, splitFeaturedProjects, truncateWords } from '#shared/utils/projectFacts';
 
 const route = useRoute();
 const slug = route.params.slug as string;
@@ -241,9 +241,7 @@ onMounted(async () => {
             <span v-if="projectStatusLabel(project)" class="badge bg-secondary ms-2 align-middle" style="font-size: 0.6rem;">{{ projectStatusLabel(project) }}</span>
           </h5>
                 <p class="card-text small glass-description">
-                  {{
-                    project.description?.substring(0, 180)
-                  }}{{ (project.description?.length || 0) > 180 ? '...' : '' }}
+                  {{ truncateWords(project.description, 180) }}
                 </p>
 
                 <!-- Phase 7.4 §6: structured key features (fallback = description only) -->
@@ -302,8 +300,10 @@ onMounted(async () => {
 
       <!-- §27g + K2: compact "More projects" list — non-featured full projects
            (linking to their detail pages) followed by Additional Projects. -->
-      <section v-if="overflowProjects.length > 0 || additionalProjects.length > 0" class="additional-projects mt-5 mx-auto" style="max-width: 900px;" data-testid="more-projects">
-        <h2 class="h4 glass-title mb-3 text-center">More projects</h2>
+      <!-- §27k: full grid width (was a narrow centred 900px column that
+           read as accidental next to the featured grid above). -->
+      <section v-if="overflowProjects.length > 0 || additionalProjects.length > 0" class="additional-projects mt-5" data-testid="more-projects">
+        <h2 class="h4 glass-title mb-3">More projects</h2>
         <ul class="list-group glass-card">
           <li v-for="project in overflowProjects" :key="'overflow-' + project.uuid"
               class="list-group-item additional-project-item">
@@ -313,7 +313,7 @@ onMounted(async () => {
                   <NuxtLink :to="`/${slug}/project/${project.uuid}`">{{ project.title }}</NuxtLink>
                   <span v-if="projectStatusLabel(project)" class="badge bg-secondary ms-2 align-middle" style="font-size: 0.65rem;">{{ projectStatusLabel(project) }}</span>
                 </h3>
-                <p v-if="project.description" class="small glass-description mb-1">{{ project.description.substring(0, 140) }}{{ project.description.length > 140 ? '…' : '' }}</p>
+                <p v-if="project.description" class="small glass-description mb-1">{{ truncateWords(project.description, 140) }}</p>
                 <div v-if="projectFactRows(project).length" class="small text-muted">
                   {{ projectFactRows(project).map(f => f.value).join(' · ') }}
                 </div>

@@ -78,9 +78,7 @@
             <span v-if="projectStatusLabel(project)" class="badge bg-secondary ms-2 align-middle" style="font-size: 0.6rem;">{{ projectStatusLabel(project) }}</span>
           </h5>
                 <div class="card-text small glass-description">
-                  {{
-                    project.description?.substring(0, 180)
-                  }}{{ (project.description?.length || 0) > 180 ? '...' : '' }}
+                  {{ truncateWords(project.description, 180) }}
                 </div>
 
                 <!-- Phase 7.4 §6: structured key features (fallback = description only) -->
@@ -111,8 +109,9 @@
 
       <!-- §27g + K2: compact "More projects" list (non-featured full projects
            linking to their detail pages, then Additional Projects). -->
-      <section v-if="overflowProjects.length > 0 || additionalProjects.length > 0" class="additional-projects mt-5 mx-auto" style="max-width: 900px;" data-testid="more-projects">
-        <h2 class="h4 glass-title mb-3 text-center">More projects</h2>
+      <!-- §27k: full grid width (was a narrow centred 900px column). -->
+      <section v-if="overflowProjects.length > 0 || additionalProjects.length > 0" class="additional-projects mt-5" data-testid="more-projects">
+        <h2 class="h4 glass-title mb-3">More projects</h2>
         <ul class="list-group glass-card">
           <li v-for="project in overflowProjects" :key="'overflow-' + project.uuid"
               class="list-group-item additional-project-item">
@@ -122,7 +121,7 @@
                   <router-link :to="{ name: 'project-details', params: { uuid: project.uuid } }">{{ project.title }}</router-link>
                   <span v-if="projectStatusLabel(project)" class="badge bg-secondary ms-2 align-middle" style="font-size: 0.65rem;">{{ projectStatusLabel(project) }}</span>
                 </h3>
-                <p v-if="project.description" class="small glass-description mb-1">{{ project.description.substring(0, 140) }}{{ project.description.length > 140 ? '…' : '' }}</p>
+                <p v-if="project.description" class="small glass-description mb-1">{{ truncateWords(project.description, 140) }}</p>
                 <div v-if="projectFactRows(project).length" class="small text-muted">
                   {{ projectFactRows(project).map(f => f.value).join(' · ') }}
                 </div>
@@ -198,7 +197,7 @@ import SkillBadge from '@/components/common/SkillBadge.vue';
 import type { Project, Portfolio, User, Skill } from '@/types';
 import { getThumbnailUrl } from '@/utils/mediaUtils';
 import { firstProjectImage } from '@/utils/projectImages';
-import { projectStatusLabel, projectFactRows, splitFeaturedProjects } from '@/utils/projectFacts';
+import { projectStatusLabel, projectFactRows, splitFeaturedProjects, truncateWords } from '@/utils/projectFacts';
 
 // Use the central store for all data
 const {portfolio, isLoading, error, currentSlug} = usePublicPortfolioStore();

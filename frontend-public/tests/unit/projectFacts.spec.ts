@@ -3,6 +3,7 @@ import {
   projectFactRows,
   projectStatusLabel,
   formatProjectPeriod,
+  truncateWords,
   splitFeaturedProjects,
 } from '../../shared/utils/projectFacts';
 
@@ -70,5 +71,31 @@ describe('projectFacts', () => {
     expect(formatProjectPeriod('2024-03-01', null, now)).toBe('Mar 2024 – Present (2y 9m)');
     expect(formatProjectPeriod(null, '2025-06-15', now)).toBe('Until Jun 2025');
     expect(formatProjectPeriod(null, null, now)).toBeNull();
+  });
+
+  // §27k: completed/archived projects without an end date must not claim
+  // "– Present" (or a duration running to today) — start month only.
+  it('terminal statuses without end date show start month only', () => {
+    const now = new Date('2026-12-15T00:00:00');
+    expect(formatProjectPeriod('2026-05-01', null, now, 'COMPLETED')).toBe('May 2026');
+    expect(formatProjectPeriod('2026-05-01', null, now, 'ARCHIVED')).toBe('May 2026');
+    expect(formatProjectPeriod('2026-05-01', null, now, 'ONGOING')).toBe('May 2026 – Present (7 months)');
+    expect(formatProjectPeriod('2026-05-01', '2026-09-01', now, 'COMPLETED')).toBe('May 2026 – Sep 2026 (4 months)');
+    // Row-level pin: a completed project fact row carries no "Present".
+    const rows = projectFactRows({ status: 'COMPLETED', startedAt: '2026-05-01' });
+    expect(rows).toEqual([
+      { label: 'Status', value: 'Completed' },
+      { label: 'Period', value: 'May 2026' },
+    ]);
+  });
+
+  // §27k: excerpts clamp at word boundaries, never mid-word.
+  it('truncateWords cuts at a word boundary and collapses whitespace', () => {
+    expect(truncateWords('Built with Spring Boot and Java on the backend', 12)).toBe('Built with…');
+    expect(truncateWords('short text', 140)).toBe('short text');
+    expect(truncateWords('line one\nline   two\t tabbed', 140)).toBe('line one line two tabbed');
+    expect(truncateWords(null, 10)).toBe('');
+    expect(truncateWords(undefined, 10)).toBe('');
+    expect(truncateWords('TorqueBooks - Workshop Management Platform', 10)).toBe('TorqueBook…');
   });
 });

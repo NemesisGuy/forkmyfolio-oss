@@ -257,7 +257,7 @@ const retryLoad = () => {
 
             <!-- Phase 7.4 §6: structured key features (fallback = description only) -->
             <ul v-if="project.keyFeatures && project.keyFeatures.length"
-                class="key-features-list glass-description text-start mx-auto">
+                class="key-features-list glass-description text-start">
               <li v-for="(feature, fi) in project.keyFeatures" :key="'kf-' + fi">
                 {{ feature }}
               </li>
@@ -574,11 +574,12 @@ export default {
   white-space: pre-wrap;
 }
 
-/* --- Phase 7.4 §6: structured key features --- */
+/* --- Phase 7.4 §6: structured key features ---
+   §27k: full-width left-aligned (was max-width:720px + mx-auto — a narrow
+   centred column floating mid-page that read as a layout bug). */
 .key-features-list {
   list-style: none;
   padding-left: 1.5rem;
-  max-width: 720px;
 }
 
 .key-features-list li {

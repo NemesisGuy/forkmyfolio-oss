@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.14] - 2026-12-16
+
+### 🐛 Fixes
+
+- **List/detail polish (§27k).** Excerpts on project cards and the
+  “More projects” list now clamp at word boundaries (whitespace-
+  collapsing `truncateWords`) instead of cutting mid-word. Completed/
+  Archived projects without an end date show the start month only —
+  no more misleading “– Present (7 months)” on finished work.
+  The “More projects” section now spans the full grid width (was a
+  narrow centred 900px column), and structured key features on detail
+  pages are full-width left-aligned (was a 720px centred column that
+  read as a layout bug).
+
 ## [1.4.8.13] - 2026-12-16
 
 ### 🐛 Fixes
