@@ -52,7 +52,7 @@
         <div v-else-if="mediaType === 'image'" class="media-embed-wrapper cursor-zoom-in" style="height: 50vh;" @click="openLightbox(0)">
           <img :src="project.mediaUrl" alt="Project Media" class="glass-iframe" style="object-fit: contain;">
         </div>
-        <div v-else-if="heroImages.length > 1" class="hero-image-bg" data-testid="hero-carousel">
+        <div v-else-if="heroImages.length > 1" class="hero-image-bg" data-testid="hero-carousel" @mouseenter="stopHeroTimer" @mouseleave="restartHeroTimer">
           <div class="hero-overlay"></div>
           <img :src="heroImages[heroIndex]" alt="Project image" class="hero-carousel-img cursor-zoom-in" @click="openLightbox(heroIndex)">
           <button type="button" class="hero-nav-btn hero-nav-prev" data-testid="hero-prev" aria-label="Previous image" @click="heroPrev">
@@ -72,6 +72,10 @@
               @click="heroIndex = idx"
             />
           </div>
+          <button type="button" class="hero-play-btn" data-testid="hero-play-pause" :aria-label="heroPlaying ? 'Pause slideshow' : 'Play slideshow'" @click.stop="toggleHeroPlay">
+            <Pause v-if="heroPlaying" style="width: 16px; height: 16px;" />
+            <Play v-else style="width: 16px; height: 16px;" />
+          </button>
           <span class="hero-counter">{{ heroIndex + 1 }} / {{ heroImages.length }}</span>
         </div>
         <div v-else :style="{ backgroundImage: `url(${heroImages[0] || ''})` }" class="hero-image-bg" :class="{ 'cursor-zoom-in': heroImages.length }" @click="heroImages.length && openLightbox(0)">
@@ -198,6 +202,10 @@
           <button type="button" class="lightbox-nav-btn lightbox-nav-next" data-testid="lightbox-next" aria-label="Next image" @click.stop="lightboxNext">
             <ChevronRight style="width: 24px; height: 24px;" />
           </button>
+          <button type="button" class="lightbox-play-btn" data-testid="lightbox-play-pause" :aria-label="lightboxPlaying ? 'Pause slideshow' : 'Play slideshow'" @click.stop="toggleLightboxPlay">
+            <Pause v-if="lightboxPlaying" style="width: 20px; height: 20px;" />
+            <Play v-else style="width: 20px; height: 20px;" />
+          </button>
           <span class="lightbox-counter">{{ lightboxIndex + 1 }} / {{ lightboxImages.length }}</span>
         </template>
       </template>
@@ -214,7 +222,7 @@ import {usePublicPortfolioStore} from '@/stores/publicPortfolioStore.js';
 // FIX: Import the new SkillBadge component
 import SkillBadge from '@/components/common/SkillBadge.vue';
 import type { Project, Portfolio, Skill } from '@/types';
-import { AlertTriangle, RefreshCw, ExternalLink, Github, Linkedin, Share2, ArrowLeft, ChevronLeft, ChevronRight, BookOpen, Maximize2, X } from 'lucide-vue-next';
+import { AlertTriangle, RefreshCw, ExternalLink, Github, Linkedin, Share2, ArrowLeft, ChevronLeft, ChevronRight, BookOpen, Maximize2, X, Play, Pause } from 'lucide-vue-next';
 import { parseProjectImages } from '@/utils/projectImages';
 import { projectFactRows } from '@/utils/projectFacts';
 
@@ -248,14 +256,52 @@ const embedUrl = computed(() => {
 });
 
 // §27e: multi-image hero carousel (comma-separated imageUrl list).
-const heroImages = computed(() => parseProjectImages(project.value?.imageUrl));
+const heroImages = computed(() =>
+  project.value?.images?.length ? project.value.images : parseProjectImages(project.value?.imageUrl));
 const heroIndex = ref(0);
 const heroPrev = () => {
   heroIndex.value = (heroIndex.value - 1 + heroImages.value.length) % heroImages.value.length;
 };
 const heroNext = () => {
   heroIndex.value = (heroIndex.value + 1) % heroImages.value.length;
+  restartHeroTimer();
 };
+
+// §27l: per-user autoplay (profile preference, default off). Play/pause
+// buttons toggle locally regardless; preference decides initial state.
+const HERO_AUTOPLAY_MS = 4000;
+const carouselAutoplay = computed(() =>
+  (portfolio.value?.profile as { isCarouselAutoRotate?: boolean } | undefined)?.isCarouselAutoRotate === true);
+const heroPlaying = ref(false);
+const lightboxPlaying = ref(false);
+let heroTimer: ReturnType<typeof setInterval> | null = null;
+let lightboxTimer: ReturnType<typeof setInterval> | null = null;
+const stopHeroTimer = () => { if (heroTimer) { clearInterval(heroTimer); heroTimer = null; } };
+const stopLightboxTimer = () => { if (lightboxTimer) { clearInterval(lightboxTimer); lightboxTimer = null; } };
+const restartHeroTimer = () => {
+  stopHeroTimer();
+  if (heroPlaying.value && !lightboxOpen.value && heroImages.value.length > 1) {
+    heroTimer = setInterval(() => {
+      heroIndex.value = (heroIndex.value + 1) % heroImages.value.length;
+    }, HERO_AUTOPLAY_MS);
+  }
+};
+const restartLightboxTimer = () => {
+  stopLightboxTimer();
+  if (lightboxOpen.value && lightboxPlaying.value && lightboxImages.value.length > 1) {
+    lightboxTimer = setInterval(() => {
+      const n = lightboxImages.value.length;
+      lightboxIndex.value = (lightboxIndex.value + 1) % n;
+    }, HERO_AUTOPLAY_MS);
+  }
+};
+const toggleHeroPlay = () => { heroPlaying.value = !heroPlaying.value; restartHeroTimer(); };
+const toggleLightboxPlay = () => { lightboxPlaying.value = !lightboxPlaying.value; restartLightboxTimer(); };
+onMounted(() => {
+  heroPlaying.value = carouselAutoplay.value;
+  restartHeroTimer();
+});
+onUnmounted(() => { stopHeroTimer(); stopLightboxTimer(); });
 watch(heroImages, () => { heroIndex.value = 0; });
 
 // §27f: optional attribute facts (status/period/license/ownership/stats).
@@ -273,15 +319,25 @@ const lightboxImages = computed(() =>
 const openLightbox = (index = 0) => {
   lightboxIndex.value = index;
   lightboxOpen.value = true;
+  lightboxPlaying.value = carouselAutoplay.value;
+  restartHeroTimer();
+  restartLightboxTimer();
 };
-const closeLightbox = () => { lightboxOpen.value = false; };
+const closeLightbox = () => {
+  lightboxOpen.value = false;
+  lightboxPlaying.value = false;
+  stopLightboxTimer();
+  restartHeroTimer();
+};
 const lightboxPrev = () => {
   const n = lightboxImages.value.length;
   if (n > 1) lightboxIndex.value = (lightboxIndex.value - 1 + n) % n;
+  restartLightboxTimer();
 };
 const lightboxNext = () => {
   const n = lightboxImages.value.length;
   if (n > 1) lightboxIndex.value = (lightboxIndex.value + 1) % n;
+  restartLightboxTimer();
 };
 const onLightboxKeydown = (e: KeyboardEvent) => {
   if (!lightboxOpen.value) return;
@@ -425,6 +481,39 @@ onMounted(loadProject);
   background: rgba(0, 0, 0, 0.45);
   padding: 2px 10px;
   border-radius: 999px;
+}
+/* §27l: autoplay play/pause buttons */
+.hero-play-btn {
+  position: absolute;
+  bottom: 12px;
+  left: 16px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  cursor: pointer;
+}
+.lightbox-play-btn {
+  position: absolute;
+  bottom: 20px;
+  left: 16px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  cursor: pointer;
 }
 
 /* §27f: clean fullscreen lightbox — media only, no overlay chrome */

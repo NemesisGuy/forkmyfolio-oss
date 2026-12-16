@@ -157,6 +157,10 @@ public class BackupServiceImpl implements BackupService {
                                 if (p != null && p.getKeyFeatures() != null) {
                                         p.getKeyFeatures().size();
                                 }
+                                // §27l: images rides the same entity-graph backup.
+                                if (p != null && p.getImages() != null) {
+                                        p.getImages().size();
+                                }
                         }
                 }
                 if (backup.getExperiences() != null) {

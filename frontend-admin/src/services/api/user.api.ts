@@ -71,6 +71,17 @@ export const updateMyProfileIndexing = (indexingData: { isSearchIndexable: boole
 };
 
 /**
+ * §27l: updates the authenticated user's project-carousel autoplay
+ * preference (hero carousels auto-rotate on public detail pages).
+ */
+export const updateMyProfileCarouselAutoplay = (data: { isCarouselAutoRotate: boolean }): Promise<void> => {
+  return fetchWithAuth<void>('/me/profile/carousel-autoplay', {
+    method: 'PUT',
+    body: data,
+  });
+};
+
+/**
  * Changes the password for the currently authenticated user.
  */
 export const changeMyPassword = (newPassword: string): Promise<void> => {

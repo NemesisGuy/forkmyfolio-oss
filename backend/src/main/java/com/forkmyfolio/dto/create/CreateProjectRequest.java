@@ -66,8 +66,19 @@ public class CreateProjectRequest {
     private java.util.List<com.forkmyfolio.model.enums.ArchitectureStyle> architectureStyles;
 
 
-    @URL(message = "Image URL must be a valid URL")
+    /**
+     * §27l: legacy joined form (comma/semicolon/newline-separated URLs).
+     * Accepted for old clients and old backups; when {@code images} is
+     * absent it is parsed into the ordered image list. No @URL here —
+     * a multi-URL string is not a single URL (validation is per-image
+     * on {@code images}).
+     */
+    @Size(max = 4096, message = "Joined image URLs must be at most 4096 characters")
     private String imageUrl;
+
+    /** §27l: ordered hero image URLs (preferred); each validated as a URL. */
+    @Size(max = 50, message = "At most 50 images per project")
+    private java.util.List<@URL(message = "Each image must be a valid URL") String> images;
 
     @URL(message = "Media URL must be a valid URL")
     private String mediaUrl;

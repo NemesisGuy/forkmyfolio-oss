@@ -90,6 +90,43 @@
               </div>
             </div>
 
+            <!-- Project Carousel Autoplay (§27l) -->
+            <div class="card glass-card mb-4">
+              <div class="card-header">
+                <h5 class="mb-0">Project Image Carousel</h5>
+              </div>
+              <div class="card-body p-4 d-flex justify-content-between align-items-center">
+                <div>
+                  <h6 class="mb-0">
+                    <component :is="isCarouselAutoRotate ? Play : Pause" class="me-2"
+                               :class="isCarouselAutoRotate ? 'text-success' : 'text-muted'" />
+                    Project images {{ isCarouselAutoRotate ? 'auto-rotate' : 'stay still' }}
+                  </h6>
+                  <small class="text-muted">
+                    When on, multi-image project heroes on your public pages rotate automatically
+                    (visitors can pause, play, and step with the on-screen controls; the fullscreen
+                    viewer starts playing too). When off, the first image shows until a visitor
+                    steps through manually. This switch saves automatically.
+                  </small>
+                </div>
+                <div class="form-check form-switch form-switch-lg">
+                  <input
+                    id="carouselAutoplayToggle"
+                    v-model="isCarouselAutoRotate"
+                    :disabled="isCarouselLoading"
+                    class="form-check-input"
+                    role="switch"
+                    type="checkbox"
+                    @change="handleCarouselChange"
+                  >
+                  <label class="form-check-label" for="carouselAutoplayToggle">
+                    <span v-if="isCarouselLoading"
+                          class="spinner-border spinner-border-sm"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
             <!-- Cover Letter (K3): controls the SAME setting as the Export
                  Settings page's "Include in visitors' downloads" switch
                  (export.coverletter.public). Manual save: part of the same
@@ -212,12 +249,13 @@
 <script lang="ts" setup>
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import { Lock, Unlock, Ban, Search, SearchX, FileSignature } from 'lucide-vue-next';
+import { Lock, Unlock, Ban, Search, SearchX, FileSignature, Play, Pause } from 'lucide-vue-next';
 import {
   getMyPublicProfile,
   settingsApi,
   updateMyProfileVisibility,
-  updateMyProfileIndexing
+  updateMyProfileIndexing,
+  updateMyProfileCarouselAutoplay
 } from '@/services/api/user.api.js';
 import { settingsService } from '@/services/settingsService.js';
 import { authService } from '@/services/authService.js';
@@ -245,6 +283,9 @@ const isPortfolioPublic = ref(false);
 // Defaults to false (conservative) until the profile payload confirms otherwise.
 const isSearchIndexable = ref(false);
 const isIndexingLoading = ref(false);
+// §27l: project hero carousel autoplay preference (default off / opt-in).
+const isCarouselAutoRotate = ref(false);
+const isCarouselLoading = ref(false);
 // K3: public cover-letter switch — the `export.coverletter.public` setting
 // (IN_PDF = on, OFF = off; the same setting the Export Settings page edits).
 // Disabled until the owner has cover-letter text AND the setting row exists.
@@ -306,6 +347,9 @@ onMounted(async () => {
     // absent field (pre-V13 backend payload) conservatively maps to false.
     isSearchIndexable.value =
       (profileStatus as { isSearchIndexable?: boolean }).isSearchIndexable === true;
+    // §27l: carousel autoplay (serialized as 'isCarouselAutoRotate'); absent = false.
+    isCarouselAutoRotate.value =
+      (profileStatus as { isCarouselAutoRotate?: boolean }).isCarouselAutoRotate === true;
     // K3: cover-letter text presence gates the switch (blank = nothing to show).
     hasCoverLetterText.value =
       !!((profileStatus as { coverLetterTemplate?: string }).coverLetterTemplate ?? '').trim();
@@ -414,6 +458,33 @@ const handleIndexingChange = async () => {
     isSearchIndexable.value = !newValue;
   } finally {
     isIndexingLoading.value = false;
+  }
+};
+
+// §27l: carousel autoplay — auto-save switch mirroring the indexing toggle.
+const handleCarouselChange = async () => {
+  isCarouselLoading.value = true;
+  const newValue = isCarouselAutoRotate.value;
+  try {
+    await updateMyProfileCarouselAutoplay({ isCarouselAutoRotate: newValue });
+    // The public payload carries this preference — clear the cached store so
+    // the next public navigation re-resolves (same reason as indexing).
+    usePublicPortfolioStore().clearPortfolio();
+    notificationService.add({
+      type: 'success',
+      message: newValue
+        ? 'Project image carousels will now auto-rotate on your public pages.'
+        : 'Project image carousels will no longer auto-rotate.'
+    });
+  } catch (e: unknown) {
+    notificationService.add({
+      type: 'error',
+      message: 'Failed to update the carousel autoplay preference. Please try again.'
+    });
+    console.error('Carousel autoplay preference update failed:', e);
+    isCarouselAutoRotate.value = !newValue;
+  } finally {
+    isCarouselLoading.value = false;
   }
 };
 

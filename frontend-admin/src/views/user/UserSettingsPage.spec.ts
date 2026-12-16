@@ -55,6 +55,7 @@ vi.mock('@/services/api/user.api.js', () => ({
   },
   updateMyProfileVisibility: vi.fn(),
   updateMyProfileIndexing: vi.fn(),
+  updateMyProfileCarouselAutoplay: vi.fn(),
 }));
 
 vi.mock('@/services/notificationService.js', () => ({
@@ -70,6 +71,7 @@ import {
   settingsApi,
   updateMyProfileVisibility,
   updateMyProfileIndexing,
+  updateMyProfileCarouselAutoplay,
 } from '@/services/api/user.api.js';
 import { notificationService } from '@/services/notificationService.js';
 import { settingsService } from '@/services/settingsService.js';
@@ -261,6 +263,41 @@ describe('UserSettingsPage.vue (Phase 7.4 §5 regression)', () => {
     await flushPromises();
 
     expect(wrapper.find('#indexingToggle').element.checked).toBe(true);
+    expect(notificationService.add).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'error' })
+    );
+  });
+
+  // §27l: carousel autoplay toggle mirrors the indexing contract.
+  it('renders the carousel toggle from the profile payload when explicitly true', async () => {
+    vi.mocked(getMyPublicProfile).mockResolvedValue({ isPublic: true, isCarouselAutoRotate: true } as never);
+    const wrapper = await mountPage();
+
+    expect(wrapper.find('#carouselAutoplayToggle').element.checked).toBe(true);
+  });
+
+  it('calls the dedicated carousel endpoint and clears the store cache on toggle', async () => {
+    vi.mocked(getMyPublicProfile).mockResolvedValue({ isPublic: true, isCarouselAutoRotate: true } as never);
+    const wrapper = await mountPage();
+
+    storeState.portfolio.value = { stale: true };
+    await wrapper.find('#carouselAutoplayToggle').setValue(false);
+    await flushPromises();
+
+    expect(updateMyProfileCarouselAutoplay).toHaveBeenCalledWith({ isCarouselAutoRotate: false });
+    expect(storeState.portfolio.value).toBeNull();
+    expect(storeState.clearPortfolio).toHaveBeenCalledTimes(1);
+  });
+
+  it('reverts the carousel toggle on FAILURE', async () => {
+    vi.mocked(getMyPublicProfile).mockResolvedValue({ isPublic: true, isCarouselAutoRotate: true } as never);
+    vi.mocked(updateMyProfileCarouselAutoplay).mockRejectedValueOnce(new Error('500 boom'));
+    const wrapper = await mountPage();
+
+    await wrapper.find('#carouselAutoplayToggle').setValue(false);
+    await flushPromises();
+
+    expect(wrapper.find('#carouselAutoplayToggle').element.checked).toBe(true);
     expect(notificationService.add).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'error' })
     );

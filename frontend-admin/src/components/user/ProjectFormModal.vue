@@ -26,10 +26,11 @@
             </div>
 
             <!-- URLs -->
-            <div class="col-md-6">
-              <label class="form-label" for="projectImageUrl">Image URL</label>
-              <input id="projectImageUrl" v-model="formState.imageUrl" class="form-control"
-                     placeholder="https://..." type="url">
+            <div class="col-md-12">
+              <label class="form-label" for="projectImageUrl">Image URLs</label>
+              <textarea id="projectImageUrl" v-model="formState.imageUrl" class="form-control" rows="3"
+                        placeholder="One image URL per line — first is the cover"></textarea>
+              <div class="form-text">Add as many as you like; they become a carousel on the project page.</div>
             </div>
             <div class="col-md-12">
               <label class="form-label" for="projectMediaUrl">Media URL (Video/YouTube/Vimeo)</label>
@@ -286,6 +287,8 @@ watch(() => props.project, (newProject) => {
     isEditing.value = true;
     Object.assign(formState, {
       ...newProject,
+      // §27l: show the ordered image list one-per-line (legacy joined fallback).
+      imageUrl: newProject.images?.length ? newProject.images.join('\n') : (newProject.imageUrl ?? ''),
       // Ensure skills are an array of names, not objects
       skills: newProject.skills ? newProject.skills.map((s: Skill) => s.name) : [],
       // Phase 7.4 §6: plain string list (defensive copy, never share the prop's array)
@@ -334,8 +337,14 @@ const submitForm = () => {
     const t = String(v).trim();
     return t === '' ? undefined : t;
   };
+  // §27l: textarea lines (or legacy comma/semicolon joins) -> ordered list.
+  const imageList = typeof formState.imageUrl === 'string'
+    ? formState.imageUrl.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean)
+    : [];
   emit('save', {
     ...formState,
+    images: imageList,
+    imageUrl: imageList.length ? imageList.join(',') : undefined,
     keyFeatures: cleanedFeatures,
     testCount: numOrUndefined(formState.testCount),
     coveragePercent: numOrUndefined(formState.coveragePercent),

@@ -87,4 +87,20 @@ public class PortfolioProfileServiceImpl implements PortfolioProfileService {
         log.info("Updating search-engine indexing preference for user {} to: {}", user.getSlug(), searchIndexable);
         return portfolioProfileRepository.save(profile);
     }
+
+    /**
+     * §27l: updates the owner's project-carousel autoplay preference.
+     * Cache eviction mirrors updateProfileIndexing — the public portfolio
+     * payload carries this preference (SSR/client renderers honour it), so
+     * cached payloads must not go stale after a preference change.
+     */
+    @Override
+    @Transactional
+    @org.springframework.cache.annotation.CacheEvict(value = { "portfolios", "publicPortfolios" }, key = "#user.slug")
+    public PortfolioProfile updateProfileCarouselAutoplay(User user, boolean carouselAutoRotate) {
+        PortfolioProfile profile = getProfileByUser(user);
+        profile.setCarouselAutoRotate(carouselAutoRotate);
+        log.info("Updating carousel autoplay preference for user {} to: {}", user.getSlug(), carouselAutoRotate);
+        return portfolioProfileRepository.save(profile);
+    }
 }

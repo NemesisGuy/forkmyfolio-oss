@@ -279,6 +279,95 @@ public class BackupRestoreIntegrationTest extends AbstractMySqlIntegrationTest {
                 assertThat(found).isTrue();
         }
 
+        /**
+         * §27l: normalized project images — create with images[] echoes and
+         * persists (joined projection exceeds the old VARCHAR(255) cap),
+         * update replaces wholesale, and legacy imageUrl-only payloads
+         * still parse into the ordered list.
+         */
+        @Test
+        void projectImages_normalizedRoundTrip_andLegacyParse() throws Exception {
+                String title = "Images Project " + runSuffix();
+                String longUrl = "https://cdn.example.com/" + "a".repeat(220) + ".png";
+                MvcResult created = mockMvc.perform(post("/api/v1/me/projects")
+                                .header("Authorization", "Bearer " + jwt)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                {"title": "%s", "description": "Images pin",
+                                                 "images": ["https://cdn.example.com/one.png", "%s", "https://cdn.example.com/three.png"],
+                                                 "visible": true, "displayOrder": 7, "skills": [], "keyFeatures": []}
+                                                """.formatted(title, longUrl)))
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.data.images[0]").value("https://cdn.example.com/one.png"))
+                                .andExpect(jsonPath("$.data.images[1]").value(longUrl))
+                                .andExpect(jsonPath("$.data.images[2]").value("https://cdn.example.com/three.png"))
+                                .andReturn();
+                var createdData = objectMapper.readTree(created.getResponse().getContentAsString()).path("data");
+                String uuid = createdData.path("uuid").asText();
+                assertThat(uuid).isNotBlank();
+                // Legacy joined projection present and beyond the old 255 cap.
+                assertThat(createdData.path("imageUrl").asText().length()).isGreaterThan(255);
+
+                // Update replaces the list wholesale.
+                mockMvc.perform(put("/api/v1/me/projects/" + uuid)
+                                .header("Authorization", "Bearer " + jwt)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                {"title": "%s", "description": "Images pin v2",
+                                                 "images": ["https://cdn.example.com/replacement.png"],
+                                                 "visible": true, "displayOrder": 7, "skills": [], "keyFeatures": []}
+                                                """.formatted(title)))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.data.images.length()").value(1))
+                                .andExpect(jsonPath("$.data.images[0]").value("https://cdn.example.com/replacement.png"));
+
+                // Persisted, not just echoed: re-read via GET list.
+                MvcResult list = mockMvc.perform(get("/api/v1/me/projects")
+                                .header("Authorization", "Bearer " + jwt))
+                                .andExpect(status().isOk())
+                                .andReturn();
+                boolean found = false;
+                for (var node : objectMapper.readTree(list.getResponse().getContentAsString()).path("data")) {
+                        if (uuid.equals(node.path("uuid").asText())) {
+                                found = true;
+                                assertThat(node.path("images").size()).isEqualTo(1);
+                                assertThat(node.path("images").get(0).asText())
+                                                .isEqualTo("https://cdn.example.com/replacement.png");
+                        }
+                }
+                assertThat(found).isTrue();
+
+                // Legacy clients/backups: imageUrl-only joined string parses.
+                String legacyTitle = "Legacy Images " + runSuffix();
+                mockMvc.perform(post("/api/v1/me/projects")
+                                .header("Authorization", "Bearer " + jwt)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                {"title": "%s", "description": "Legacy images pin",
+                                                 "imageUrl": "https://cdn.example.com/a.png, https://cdn.example.com/b.png",
+                                                 "visible": true, "displayOrder": 8, "skills": [], "keyFeatures": []}
+                                                """.formatted(legacyTitle)))
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.data.images[0]").value("https://cdn.example.com/a.png"))
+                                .andExpect(jsonPath("$.data.images[1]").value("https://cdn.example.com/b.png"));
+        }
+
+        /** §27l: carousel autoplay preference round-trips via its endpoint. */
+        @Test
+        void updateProfileCarouselAutoplay_roundTrip() throws Exception {
+                mockMvc.perform(put("/api/v1/me/profile/carousel-autoplay")
+                                .header("Authorization", "Bearer " + jwt)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"isCarouselAutoRotate\": true}"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.data.isCarouselAutoRotate").value(true));
+
+                mockMvc.perform(get("/api/v1/me/profile")
+                                .header("Authorization", "Bearer " + jwt))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.data.isCarouselAutoRotate").value(true));
+        }
+
         @Test
         void restore_roundTrip_isolatedToRestoringUser() throws Exception {
                 // A second, innocent user whose data restore must NOT touch:

@@ -4,6 +4,7 @@ import com.forkmyfolio.advice.ApiResponseWrapper;
 import com.forkmyfolio.dto.response.PortfolioProfileDto;
 import com.forkmyfolio.dto.update.UpdatePortfolioProfileRequest;
 import com.forkmyfolio.dto.update.UpdateProfileIndexingRequest;
+import com.forkmyfolio.dto.update.UpdateProfileCarouselRequest;
 import com.forkmyfolio.dto.update.UpdateProfileVisibilityRequest;
 import com.forkmyfolio.mapper.PortfolioProfileMapper;
 import com.forkmyfolio.model.PortfolioProfile;
@@ -86,6 +87,24 @@ public class PortfolioProfileManagementController {
         User currentUser = userService.getCurrentAuthenticatedUser();
         PortfolioProfile updatedProfile = portfolioProfileService.updateProfileIndexing(currentUser,
                 request.isSearchIndexable());
+        PortfolioProfileDto dto = portfolioProfileMapper.toDto(updatedProfile);
+        return ResponseEntity.ok(new ApiResponseWrapper<>(dto));
+    }
+
+    /**
+     * §27l: the owner's project-carousel autoplay preference. Dedicated
+     * endpoint mirroring /indexing — independent of visibility and of the
+     * general profile form, which does not carry this field.
+     */
+    @PutMapping("/carousel-autoplay")
+    @Operation(summary = "Update my project carousel autoplay preference",
+            description = "Controls whether project hero carousels auto-rotate on public detail pages "
+                    + "(and lightboxes start playing on open). Defaults to off; opt-in per user.")
+    public ResponseEntity<ApiResponseWrapper<PortfolioProfileDto>> updateMyProfileCarouselAutoplay(
+            @Valid @RequestBody UpdateProfileCarouselRequest request) {
+        User currentUser = userService.getCurrentAuthenticatedUser();
+        PortfolioProfile updatedProfile = portfolioProfileService.updateProfileCarouselAutoplay(currentUser,
+                request.isCarouselAutoRotate());
         PortfolioProfileDto dto = portfolioProfileMapper.toDto(updatedProfile);
         return ResponseEntity.ok(new ApiResponseWrapper<>(dto));
     }

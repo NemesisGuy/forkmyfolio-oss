@@ -77,6 +77,7 @@ public class PortfolioServiceImpl implements PortfolioService {
                 user.getProjects().forEach(project -> {
                         Hibernate.initialize(project.getSkills());
                         Hibernate.initialize(project.getKeyFeatures()); // Phase 7.4 (§6)
+                        Hibernate.initialize(project.getImages()); // §27l
                 });
                 user.getExperiences().forEach(experience -> Hibernate.initialize(experience.getSkills()));
                 user.getUserSkills().forEach(userSkill -> Hibernate.initialize(userSkill.getSkill()));

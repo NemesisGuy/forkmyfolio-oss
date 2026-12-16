@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.15] - 2026-12-16
+
+### ✨ Features
+
+- **Normalized project images (Flyway V22).** Hero images are now a proper
+  one-to-many child table (`project_images`, ordered) instead of
+  comma-joined URLs crammed into the old VARCHAR(255) `image_url`
+  (≈3 URLs max). Existing values are backfilled by splitting on
+  comma/semicolon/newline; `image_url` is widened to 4096 and kept as a
+  joined compatibility shadow so older builds/backups keep working.
+  The API exposes the authoritative ordered `images[]` (each URL
+  validated individually, max 50); legacy `imageUrl`-only payloads and
+  old backups still parse into the list, and an explicit empty list
+  clears all images. The admin form edits images as one-URL-per-line.
+- **Per-user carousel autoplay (§27l, Flyway V23).** New Display
+  Settings switch (“Project Image Carousel”, default off/opt-in,
+  auto-save like the indexing toggle) stored on the profile and exposed
+  in the public payload. When on, multi-image hero carousels
+  auto-rotate every 4s and lightboxes start playing on open.
+- **Play/pause + prev/next controls** on the hero carousel and in the
+  fullscreen lightbox (both frontends), with hover-to-pause on the
+  hero and timers that reset on manual navigation.
+
 ## [1.4.8.14] - 2026-12-16
 
 ### 🐛 Fixes

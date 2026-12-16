@@ -71,4 +71,13 @@ public class PortfolioProfileDto {
     @JsonProperty("isSearchIndexable")
     private boolean searchIndexable;
 
+    /**
+     * §27l: whether project hero carousels auto-rotate on the public
+     * detail pages (and the lightbox starts playing on open). Exposed in
+     * the public payload so SSR/client renderers can honour it.
+     */
+    @Schema(description = "Whether project hero carousels auto-rotate on public detail pages.")
+    @JsonProperty("isCarouselAutoRotate")
+    private boolean carouselAutoRotate;
+
 }

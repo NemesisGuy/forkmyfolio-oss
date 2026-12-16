@@ -39,4 +39,15 @@ public interface PortfolioProfileService {
      * @return The updated PortfolioProfile.
      */
     PortfolioProfile updateProfileIndexing(User user, boolean searchIndexable);
+
+    /**
+     * §27l: updates the owner's project-carousel autoplay preference.
+     * When true, public project detail pages auto-rotate hero carousels
+     * (and lightboxes start playing on open); default false (opt-in).
+     *
+     * @param user                The user whose preference to update.
+     * @param carouselAutoRotate  Whether hero carousels auto-rotate.
+     * @return The updated PortfolioProfile.
+     */
+    PortfolioProfile updateProfileCarouselAutoplay(User user, boolean carouselAutoRotate);
 }

@@ -54,8 +54,11 @@ public class ProjectDto {
     private java.util.List<com.forkmyfolio.model.enums.ArchitectureStyle> architectureStyles;
 
 
-    @Schema(description = "URL to an image representing the project.", example = "https://cdn.images.com/my-awesome-app.png")
+    @Schema(description = "Comma-joined projection of images (legacy-compatible; prefer images).", example = "https://cdn.images.com/my-awesome-app.png")
     private String imageUrl;
+
+    /** §27l: ordered hero image URLs (authoritative list; empty = none). */
+    private java.util.List<String> images;
 
     @Schema(description = "URL to a rich media resource (Video/GIF).", example = "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
     private String mediaUrl;

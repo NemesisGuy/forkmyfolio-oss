@@ -58,6 +58,15 @@ public class PortfolioProfile {
     @Column(name = "search_indexable", nullable = false)
     private boolean searchIndexable = false;
 
+    /**
+     * §27l: whether project hero carousels on the public detail pages
+     * auto-rotate (and the lightbox starts playing on open). Independent
+     * of visibility/indexing. Defaults to false (opt-in) so existing
+     * portfolios keep today's static-first-image behaviour.
+     */
+    @Column(name = "carousel_auto_rotate", nullable = false)
+    private boolean carouselAutoRotate = false;
+
     @Column(length = 100)
     private String headline;
 

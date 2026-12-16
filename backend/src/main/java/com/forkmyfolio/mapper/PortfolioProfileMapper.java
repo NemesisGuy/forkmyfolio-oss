@@ -39,6 +39,7 @@ public class PortfolioProfileMapper {
         dto.setVisible(profile.isVisible());
         dto.setPubliclyVisible(profile.isPubliclyVisible());
         dto.setSearchIndexable(profile.isSearchIndexable());
+        dto.setCarouselAutoRotate(profile.isCarouselAutoRotate());
         return dto;
     }
 
@@ -91,6 +92,7 @@ public class PortfolioProfileMapper {
         // Old backups predating the field leave it at the entity default
         // (false — conservative opt-in), which is the safe restore behaviour.
         entity.setSearchIndexable(dto.isSearchIndexable());
+        entity.setCarouselAutoRotate(dto.isCarouselAutoRotate());
     }
 
     /**
@@ -120,6 +122,7 @@ public class PortfolioProfileMapper {
         profile.setVisible(dto.isVisible());
         profile.setPubliclyVisible(dto.isPubliclyVisible());
         profile.setSearchIndexable(dto.isSearchIndexable());
+        profile.setCarouselAutoRotate(dto.isCarouselAutoRotate());
         return profile;
     }
 }

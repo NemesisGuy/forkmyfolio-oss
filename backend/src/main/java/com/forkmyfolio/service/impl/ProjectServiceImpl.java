@@ -38,6 +38,7 @@ public class ProjectServiceImpl implements ProjectService {
         projects.forEach(project -> {
             Hibernate.initialize(project.getSkills());
             Hibernate.initialize(project.getKeyFeatures()); // Phase 7.4 (§6)
+        Hibernate.initialize(project.getImages()); // §27l
         });
         return projects;
     }
@@ -58,6 +59,7 @@ public class ProjectServiceImpl implements ProjectService {
         Hibernate.initialize(project.getSkills()); // Initialize skills to prevent LazyInitializationException in the
                                                    // mapper.
         Hibernate.initialize(project.getKeyFeatures()); // Phase 7.4 (§6)
+        Hibernate.initialize(project.getImages()); // §27l
         return project;
     }
 
@@ -79,6 +81,7 @@ public class ProjectServiceImpl implements ProjectService {
         Project savedProject = projectRepository.save(project);
         Hibernate.initialize(savedProject.getSkills()); // Initialize for the response DTO
         Hibernate.initialize(savedProject.getKeyFeatures());
+        Hibernate.initialize(savedProject.getImages()); // §27l
         return savedProject;
     }
 
@@ -114,6 +117,14 @@ public class ProjectServiceImpl implements ProjectService {
         existingProject.setPerformanceNote(projectWithUpdates.getPerformanceNote());
         existingProject.setArchitectureNote(projectWithUpdates.getArchitectureNote());
         existingProject.setArchitectureStyles(projectWithUpdates.getArchitectureStyles());
+        // §27l: replace ordered hero images (orphanRemoval drops removed rows).
+        existingProject.getImages().clear();
+        if (projectWithUpdates.getImages() != null) {
+            for (com.forkmyfolio.model.ProjectImage img : projectWithUpdates.getImages()) {
+                img.setProject(existingProject);
+                existingProject.getImages().add(img);
+            }
+        }
         existingProject.setVisible(projectWithUpdates.isVisible());
         existingProject.setDisplayOrder(projectWithUpdates.getDisplayOrder());
 
@@ -128,6 +139,7 @@ public class ProjectServiceImpl implements ProjectService {
         Project updatedProject = projectRepository.save(existingProject);
         Hibernate.initialize(updatedProject.getSkills()); // Initialize for the response DTO
         Hibernate.initialize(updatedProject.getKeyFeatures());
+        Hibernate.initialize(updatedProject.getImages()); // §27l
         return updatedProject;
     }
 

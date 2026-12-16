@@ -133,6 +133,32 @@ describe('ProjectFormModal key features (Phase 7.4 §6)', () => {
     expect(payload.architectureStyles).toEqual(expect.arrayContaining(['MICROSERVICES', 'KUBERNETES']));
   });
 
+  // §27l: the image URLs textarea populates from images[] (one per line)
+  // and saves back as the ordered images payload + joined legacy shadow.
+  it('image URLs textarea round-trips into ordered images payload', async () => {
+    const wrapper = mountModal();
+    await openForEdit(wrapper, {
+      ...baseProject,
+      images: ['https://cdn.example.com/one.png', 'https://cdn.example.com/two.png'],
+    });
+
+    expect((wrapper.find('#projectImageUrl').element as HTMLTextAreaElement).value)
+      .toBe('https://cdn.example.com/one.png\nhttps://cdn.example.com/two.png');
+
+    await wrapper.find('#projectImageUrl').setValue(
+      'https://cdn.example.com/one.png\nhttps://cdn.example.com/two.png, https://cdn.example.com/three.png');
+    await saveButton(wrapper)!.trigger('click');
+
+    const payload = wrapper.emitted('save')![0][0] as Record<string, unknown>;
+    expect(payload.images).toEqual([
+      'https://cdn.example.com/one.png',
+      'https://cdn.example.com/two.png',
+      'https://cdn.example.com/three.png',
+    ]);
+    expect(payload.imageUrl).toBe(
+      'https://cdn.example.com/one.png,https://cdn.example.com/two.png,https://cdn.example.com/three.png');
+  });
+
   it('shows the empty-state hint for projects without key features', async () => {
     const wrapper = mountModal();
     await openForEdit(wrapper, { ...baseProject, keyFeatures: [] });

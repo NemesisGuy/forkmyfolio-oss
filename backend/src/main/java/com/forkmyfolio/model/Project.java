@@ -157,11 +157,23 @@ public class Project {
     private String architectureStyles;
 
     /**
-     * URL to an image representing the project.
-     * Must be a valid URL format.
+     * §27l: compatibility shadow of the ordered {@link #images} list —
+     * the comma-joined projection maintained on every write so older
+     * builds, exports and backups (which only know this field) keep
+     * working. The child table is authoritative; per-URL validation
+     * happens on {@code images[].url}, not here.
      */
-    @URL(message = "Image URL must be a valid URL")
+    @Column(length = 4096)
     private String imageUrl;
+
+    /**
+     * §27l: ordered hero images (one-to-many). List replace on save =
+     * reorder + orphan removal, mirroring {@link #keyFeatures}.
+     */
+    @BatchSize(size = 10)
+    @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("displayOrder ASC")
+    private List<ProjectImage> images = new ArrayList<>();
 
     /**
      * URL to a rich media resource (Video/GIF/YouTube).

@@ -56,6 +56,8 @@ export interface Project {
   title: string;
   description: string;
   imageUrl?: string;
+  /** §27l: ordered hero image URLs (authoritative; imageUrl is the joined projection). */
+  images?: string[];
   mediaUrl?: string;
   liveUrl?: string;
   repoUrl?: string;

@@ -99,7 +99,9 @@ public class ProjectMapper {
         dto.setPerformanceNote(project.getPerformanceNote());
         dto.setArchitectureNote(project.getArchitectureNote());
         dto.setArchitectureStyles(parseArchitectureStyles(project.getArchitectureStyles()));
-        dto.setImageUrl(project.getImageUrl());
+        java.util.List<String> imageUrls = imageUrlsOf(project);
+        dto.setImages(imageUrls);
+        dto.setImageUrl(joinImageUrls(imageUrls));
         dto.setMediaUrl(project.getMediaUrl());
         dto.setVisible(project.isVisible());
         dto.setDisplayOrder(project.getDisplayOrder());
@@ -159,7 +161,7 @@ public class ProjectMapper {
         project.setPerformanceNote(request.getPerformanceNote());
         project.setArchitectureNote(request.getArchitectureNote());
         project.setArchitectureStyles(joinArchitectureStyles(request.getArchitectureStyles()));
-        project.setImageUrl(request.getImageUrl());
+        applyImages(project, resolveRequestImageUrls(request.getImages(), request.getImageUrl()));
         project.setMediaUrl(request.getMediaUrl());
         project.setVisible(request.isVisible());
         project.setDisplayOrder(request.getDisplayOrder());
@@ -203,7 +205,7 @@ public class ProjectMapper {
         project.setPerformanceNote(dto.getPerformanceNote());
         project.setArchitectureNote(dto.getArchitectureNote());
         project.setArchitectureStyles(joinArchitectureStyles(dto.getArchitectureStyles()));
-        project.setImageUrl(dto.getImageUrl());
+        applyImages(project, resolveRequestImageUrls(dto.getImages(), dto.getImageUrl()));
         project.setMediaUrl(dto.getMediaUrl());
         project.setVisible(dto.isVisible());
         project.setDisplayOrder(dto.getDisplayOrder());
@@ -256,7 +258,7 @@ public class ProjectMapper {
         project.setPerformanceNote(request.getPerformanceNote());
         project.setArchitectureNote(request.getArchitectureNote());
         project.setArchitectureStyles(joinArchitectureStyles(request.getArchitectureStyles()));
-        project.setImageUrl(request.getImageUrl());
+        applyImages(project, resolveRequestImageUrls(request.getImages(), request.getImageUrl()));
         project.setMediaUrl(request.getMediaUrl());
         project.setVisible(request.getVisible());
         project.setDisplayOrder(request.getDisplayOrder());
@@ -292,5 +294,64 @@ public class ProjectMapper {
         }
         return styles.stream().filter(java.util.Objects::nonNull).map(Enum::name)
                 .collect(java.util.stream.Collectors.joining(","));
+    }
+
+    // §27l: ordered hero images. The child table is authoritative; the
+    // legacy comma-joined string is the fallback for old clients/backups
+    // and is maintained as a shadow projection on every write.
+    static java.util.List<String> parseImageUrls(String joined) {
+        if (joined == null || joined.isBlank()) {
+            return java.util.List.of();
+        }
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String part : joined.split("[,;\n\r]+")) {
+            String trimmed = part.trim();
+            if (!trimmed.isEmpty()) {
+                out.add(trimmed);
+            }
+        }
+        return out;
+    }
+
+    static String joinImageUrls(java.util.List<String> urls) {
+        if (urls == null || urls.isEmpty()) {
+            return null;
+        }
+        return String.join(",", urls);
+    }
+
+    /**
+     * Explicit {@code images} (including empty = clear all) wins; only an
+     * absent list falls back to parsing the legacy joined string.
+     */
+    static java.util.List<String> resolveRequestImageUrls(java.util.List<String> images, String legacyJoined) {
+        if (images != null) {
+            return images.stream().filter(java.util.Objects::nonNull).map(String::trim)
+                    .filter(s -> !s.isEmpty()).collect(java.util.stream.Collectors.toList());
+        }
+        return parseImageUrls(legacyJoined);
+    }
+
+    static void applyImages(com.forkmyfolio.model.Project project, java.util.List<String> urls) {
+        java.util.List<com.forkmyfolio.model.ProjectImage> rows = new java.util.ArrayList<>();
+        if (urls != null) {
+            for (int i = 0; i < urls.size(); i++) {
+                com.forkmyfolio.model.ProjectImage img = new com.forkmyfolio.model.ProjectImage();
+                img.setUrl(urls.get(i));
+                img.setDisplayOrder(i);
+                img.setProject(project);
+                rows.add(img);
+            }
+        }
+        project.setImages(rows);
+        project.setImageUrl(joinImageUrls(urls));
+    }
+
+    static java.util.List<String> imageUrlsOf(com.forkmyfolio.model.Project project) {
+        if (project.getImages() != null && !project.getImages().isEmpty()) {
+            return project.getImages().stream().map(com.forkmyfolio.model.ProjectImage::getUrl)
+                    .collect(java.util.stream.Collectors.toList());
+        }
+        return parseImageUrls(project.getImageUrl());
     }
 }

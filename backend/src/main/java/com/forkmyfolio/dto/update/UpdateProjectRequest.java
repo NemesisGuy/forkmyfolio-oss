@@ -70,9 +70,18 @@ public class UpdateProjectRequest {
     private java.util.List<com.forkmyfolio.model.enums.ArchitectureStyle> architectureStyles;
 
 
-    @URL(message = "Image URL must be a valid URL")
-    @Schema(description = "URL to a preview image for the project.", example = "https://cdn.images.com/my-awesome-app-v2.png")
+    /**
+     * §27l: legacy joined form (comma/semicolon/newline-separated URLs).
+     * Accepted for old clients; when {@code images} is absent it is
+     * parsed into the ordered image list.
+     */
+    @Size(max = 4096, message = "Joined image URLs must be at most 4096 characters")
+    @Schema(description = "Legacy joined image URLs (prefer images).", example = "https://cdn.images.com/my-awesome-app-v2.png")
     private String imageUrl;
+
+    /** §27l: ordered hero image URLs (preferred); each validated as a URL. */
+    @Size(max = 50, message = "At most 50 images per project")
+    private java.util.List<@URL(message = "Each image must be a valid URL") String> images;
 
     @URL(message = "Media URL must be a valid URL")
     @Schema(description = "URL to a rich media resource (Video/GIF).", example = "https://vimeo.com/123456789")
