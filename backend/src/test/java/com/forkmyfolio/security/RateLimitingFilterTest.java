@@ -109,11 +109,11 @@ class RateLimitingFilterTest {
         PrintWriter printWriter = new PrintWriter(stringWriter);
         when(response.getWriter()).thenReturn(printWriter);
 
-        for (int i = 0; i < 50; i++) {
+        for (int i = 0; i < 100; i++) {
             rateLimitingFilter.doFilter(request, response, filterChain);
         }
 
-        // 51st download for Jane is blocked
+        // 101st download for Jane is blocked
         rateLimitingFilter.doFilter(request, response, filterChain);
         verify(response).setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
 
@@ -123,7 +123,7 @@ class RateLimitingFilterTest {
         rateLimitingFilter.doFilter(request, response, filterChain);
 
         verify(response, never()).setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-        verify(filterChain, times(51)).doFilter(request, response);
+        verify(filterChain, times(101)).doFilter(request, response);
     }
 
     @Test
@@ -137,16 +137,16 @@ class RateLimitingFilterTest {
         PrintWriter printWriter = new PrintWriter(stringWriter);
         when(response.getWriter()).thenReturn(printWriter);
 
-        // Exhaust the bucket (guest download limit is 50 per hour)
-        for (int i = 0; i < 50; i++) {
+        // Exhaust the bucket (guest download limit is 100 per hour, §27n)
+        for (int i = 0; i < 100; i++) {
             rateLimitingFilter.doFilter(request, response, filterChain);
         }
 
-        // The 51st request should be blocked
+        // The 101st request should be blocked
         rateLimitingFilter.doFilter(request, response, filterChain);
 
         verify(response).setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-        verify(filterChain, times(50)).doFilter(request, response);
+        verify(filterChain, times(100)).doFilter(request, response);
     }
 
     @Test
@@ -322,8 +322,8 @@ class RateLimitingFilterTest {
         assertEquals(1000, ReflectionTestUtils.getField(rateLimitingFilter, "guestGeneralRefill"));
         assertEquals(1, ReflectionTestUtils.getField(rateLimitingFilter, "guestGeneralRefillMinutes"));
 
-        assertEquals(50, ReflectionTestUtils.getField(rateLimitingFilter, "guestDownloadCapacity"));
-        assertEquals(50, ReflectionTestUtils.getField(rateLimitingFilter, "guestDownloadRefill"));
+        assertEquals(100, ReflectionTestUtils.getField(rateLimitingFilter, "guestDownloadCapacity"));
+        assertEquals(100, ReflectionTestUtils.getField(rateLimitingFilter, "guestDownloadRefill"));
         assertEquals(1, ReflectionTestUtils.getField(rateLimitingFilter, "guestDownloadRefillHours"));
 
         assertEquals(2000, ReflectionTestUtils.getField(rateLimitingFilter, "authGeneralCapacity"));
@@ -469,5 +469,81 @@ class RateLimitingFilterTest {
         }
 
         verify(response, atLeastOnce()).setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+    }
+
+    // ------------------------------------------------------------------
+    // §27n: Cloudflare Tunnel client-IP resolution for GUEST buckets.
+    // Behind cloudflared + the bundled nginx, the previous last-XFF-entry
+    // rule keyed every anonymous visitor on the cloudflared container IP
+    // (one shared bucket site-wide; 50/hour download cap per slug across
+    // ALL visitors). Guests now resolve via CF-Connecting-IP (edge-set,
+    // unstrippable by clients) or the rightmost untrusted XFF hop.
+    // ------------------------------------------------------------------
+
+    @Test
+    void cfConnectingIpFromTrustedPeerSplitsGuestDownloadBuckets() throws ServletException, IOException {
+        ReflectionTestUtils.setField(rateLimitingFilter, "guestDownloadCapacity", 2);
+        ReflectionTestUtils.setField(rateLimitingFilter, "guestDownloadRefill", 2);
+        stubWriter();
+        when(request.getRequestURI()).thenReturn("/api/v1/portfolios/tunnel-user/pdf");
+        when(request.getRemoteAddr()).thenReturn("172.18.0.2"); // bundled nginx (trusted)
+        when(request.getHeader("X-Forwarded-For")).thenReturn("172.18.0.9");
+        when(securityContext.getAuthentication()).thenReturn(null);
+
+        // Visitor A (via tunnel) exhausts their own download bucket.
+        when(request.getHeader("CF-Connecting-IP")).thenReturn("203.0.113.50");
+        for (int i = 0; i < 3; i++) {
+            rateLimitingFilter.doFilter(request, response, filterChain);
+        }
+        verify(response).setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+
+        // Visitor B (different tunnel client IP) still gets served.
+        clearInvocations(response);
+        stubWriter();
+        when(request.getHeader("CF-Connecting-IP")).thenReturn("203.0.113.51");
+        rateLimitingFilter.doFilter(request, response, filterChain);
+        verify(response, never()).setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+    }
+
+    @Test
+    void xffRightWalkSkipsPrivateHopsAndIgnoresForgedLeftEntries() throws ServletException, IOException {
+        ReflectionTestUtils.setField(rateLimitingFilter, "guestDownloadCapacity", 2);
+        ReflectionTestUtils.setField(rateLimitingFilter, "guestDownloadRefill", 2);
+        stubWriter();
+        when(request.getRequestURI()).thenReturn("/api/v1/portfolios/walk-user/pdf");
+        when(request.getRemoteAddr()).thenReturn("172.18.0.2");
+        when(request.getHeader("CF-Connecting-IP")).thenReturn(null);
+        when(securityContext.getAuthentication()).thenReturn(null);
+
+        // Chain: forged-left, real client, cloudflared priv, nginx priv.
+        when(request.getHeader("X-Forwarded-For")).thenReturn("1.1.1.1, 203.0.113.60, 172.18.0.5, 172.18.0.2");
+        for (int i = 0; i < 3; i++) {
+            rateLimitingFilter.doFilter(request, response, filterChain);
+        }
+        verify(response).setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+
+        // Flipping the forged LEFT entry must not reset the bucket.
+        clearInvocations(response);
+        stubWriter();
+        when(request.getHeader("X-Forwarded-For")).thenReturn("9.9.9.9, 203.0.113.60, 172.18.0.5, 172.18.0.2");
+        rateLimitingFilter.doFilter(request, response, filterChain);
+        verify(response).setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+    }
+
+    @Test
+    void invalidCfConnectingIpFallsThroughToXffWalk() throws ServletException, IOException {
+        ReflectionTestUtils.setField(rateLimitingFilter, "guestDownloadCapacity", 1);
+        ReflectionTestUtils.setField(rateLimitingFilter, "guestDownloadRefill", 1);
+        stubWriter();
+        when(request.getRequestURI()).thenReturn("/api/v1/portfolios/walk-user-2/pdf");
+        when(request.getRemoteAddr()).thenReturn("172.18.0.2");
+        when(request.getHeader("CF-Connecting-IP")).thenReturn("not-an-ip");
+        when(request.getHeader("X-Forwarded-For")).thenReturn("203.0.113.70, 172.18.0.2");
+        when(securityContext.getAuthentication()).thenReturn(null);
+
+        rateLimitingFilter.doFilter(request, response, filterChain);
+        rateLimitingFilter.doFilter(request, response, filterChain);
+        verify(response).setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+        verify(filterChain, times(1)).doFilter(request, response);
     }
 }

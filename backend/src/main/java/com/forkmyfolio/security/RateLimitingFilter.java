@@ -50,8 +50,8 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     private static final int DEFAULT_GUEST_GENERAL_REFILL = 1000;
     private static final int DEFAULT_GUEST_GENERAL_REFILL_MINUTES = 1;
 
-    private static final int DEFAULT_GUEST_DOWNLOAD_CAPACITY = 50;
-    private static final int DEFAULT_GUEST_DOWNLOAD_REFILL = 50;
+    private static final int DEFAULT_GUEST_DOWNLOAD_CAPACITY = 100;
+    private static final int DEFAULT_GUEST_DOWNLOAD_REFILL = 100;
     private static final int DEFAULT_GUEST_DOWNLOAD_REFILL_HOURS = 1;
 
     private static final int DEFAULT_AUTH_GENERAL_CAPACITY = 2000;
@@ -103,8 +103,8 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     @Value("${app.rate-limit.guest-general-refill-minutes:1}")
     private int guestGeneralRefillMinutes = DEFAULT_GUEST_GENERAL_REFILL_MINUTES;
 
-    // Guest downloads: 50/hour, bucketed per portfolio slug.
-    @Value("${app.rate-limit.guest-download-capacity:50}")
+    // Guest downloads: 100/hour, bucketed per (client IP, portfolio slug).
+    @Value("${app.rate-limit.guest-download-capacity:100}")
     private int guestDownloadCapacity = DEFAULT_GUEST_DOWNLOAD_CAPACITY;
 
     @Value("${app.rate-limit.guest-download-refill:50}")
@@ -228,14 +228,17 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         // a stale SecurityContext from another request must not let a caller
         // switch buckets mid-burst.
         if (isAuthRoute) {
-            return prefix + resolveClientIp(request);
+            // §27n: credential endpoints stay strict — last-XFF-entry only,
+            // no CF-Connecting-IP (see resolveClientIp). Brute force must
+            // never be able to shop for a fresh bucket via headers.
+            return prefix + resolveClientIp(request, false);
         }
 
         String identifier;
         if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
             identifier = "AUTH:" + auth.getName();
         } else {
-            identifier = "GUEST:" + resolveClientIp(request);
+            identifier = "GUEST:" + resolveClientIp(request, true);
         }
 
         // SENIOR IMPROVEMENT: For downloads, include the portfolio slug in the key.
@@ -254,22 +257,48 @@ public class RateLimitingFilter extends OncePerRequestFilter {
      *
      * <p>
      * Proxy headers are honoured ONLY when the direct peer is trusted
-     * (loopback/private — i.e. the bundled nginx/docker network). From a
-     * multi-value {@code X-Forwarded-For} we take the <b>last</b> entry: nginx
-     * appends the real peer itself, while anything to the left is
-     * client-supplied and therefore forgeable. {@code CF-Connecting-IP} is
-     * ignored entirely (a client can set that header directly). From a public
-     * peer we use {@code getRemoteAddr()} only — no headers at all.
+     * (loopback/private — i.e. the bundled nginx/docker network, which is
+     * also the only peer shape reachable behind the Cloudflare Tunnel:
+     * visitor -> CF edge -> cloudflared -> nginx -> here).
      *
-     * <p>Trade-off: behind Docker NAT every visitor shares the nginx peer IP,
-     * so the bucket is per-host rather than per-visitor. That is conservative
-     * (no bypass) and the auth budget is sized accordingly.
+     * <p>§27n (tunnel bucket collapse): the previous last-entry-only XFF rule
+     * made the <b>cloudflared container IP</b> — identical for every
+     * visitor — the bucket identity for all anonymous traffic (one shared
+     * 1000/min general bucket, one shared 50/hour download bucket per
+     * slug). Cloudflare's edge strips any client-supplied
+     * {@code CF-Connecting-IP} and sets the real visitor IP itself, and
+     * cloudflared sits inside our trusted network, so for GUEST buckets we
+     * now honour, in order: (1) a valid-IP {@code CF-Connecting-IP},
+     * (2) the rightmost <b>untrusted</b> X-Forwarded-For entry (walking
+     * right-to-left past private/loopback hops — everything left of a
+     * trusted hop may be client-forged and is ignored), (3) the last XFF
+     * entry (direct-LAN clients, where every hop is private).
+     *
+     * <p>Auth routes ({@code honorProxyClientHeaders == false}) keep the
+     * strict v1.2.11 rule (last XFF entry only): credential brute force
+     * must never be able to shop for a fresh bucket via headers. The
+     * residual guest-header spoofing surface is LAN-only (a direct-origin
+     * attacker already sits inside the trusted network) and bounded by
+     * the 10k-bucket LRU cap.
+     *
+     * <p>From a public (untrusted) peer we use {@code getRemoteAddr()}
+     * only — no headers at all.
      */
-    private String resolveClientIp(HttpServletRequest request) {
+    private String resolveClientIp(HttpServletRequest request, boolean honorProxyClientHeaders) {
         String remoteAddr = request.getRemoteAddr();
         if (isTrustedProxy(remoteAddr)) {
-            // nginx appends the real peer as the LAST XFF entry. Anything to
-            // the left came from the client and must be ignored (v1.2.11).
+            if (honorProxyClientHeaders) {
+                String cfIp = request.getHeader("CF-Connecting-IP");
+                if (isIpLiteral(cfIp)) {
+                    return cfIp.trim();
+                }
+                String xffClient = rightmostUntrustedXff(request.getHeader("X-Forwarded-For"));
+                if (xffClient != null) {
+                    return xffClient;
+                }
+            }
+            // Strict fallback (auth routes, and header-less guest requests):
+            // nginx appends the real peer as the LAST XFF entry.
             String xff = request.getHeader("X-Forwarded-For");
             if (xff != null && !xff.isBlank()) {
                 String[] parts = xff.split(",");
@@ -282,6 +311,69 @@ public class RateLimitingFilter extends OncePerRequestFilter {
 
         // Direct/public peer (or no usable proxy header): never trust headers.
         return remoteAddr;
+    }
+
+    /**
+     * Rightmost XFF entry that is NOT loopback/private/link-local, or null
+     * when the whole chain is trusted hops (direct-LAN client) or absent.
+     * Entries left of a trusted hop are client-forgeable and never read.
+     */
+    private String rightmostUntrustedXff(String xff) {
+        if (xff == null || xff.isBlank()) {
+            return null;
+        }
+        String[] parts = xff.split(",");
+        for (int i = parts.length - 1; i >= 0; i--) {
+            String candidate = parts[i].trim();
+            if (candidate.isEmpty() || !isIpLiteral(candidate)) {
+                continue;
+            }
+            if (!isTrustedProxy(candidate)) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Strict IP-literal check without DNS: dotted-quad IPv4 (octets <= 255)
+     * or a colon-bearing hex IPv6 literal that parses. Hostnames — which
+     * {@code InetAddress.getByName} would happily resolve — are rejected.
+     */
+    private static boolean isIpLiteral(String value) {
+        if (value == null || value.isBlank() || value.length() > 45) {
+            return false;
+        }
+        String s = value.trim();
+        if (s.contains(":")) {
+            if (!s.matches("[0-9a-fA-F:]+")) {
+                return false;
+            }
+            try {
+                InetAddress.getByName(s);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+        String[] octets = s.split("\\.", -1);
+        if (octets.length != 4) {
+            return false;
+        }
+        for (String octet : octets) {
+            if (octet.isEmpty() || octet.length() > 3) {
+                return false;
+            }
+            for (int i = 0; i < octet.length(); i++) {
+                if (!Character.isDigit(octet.charAt(i))) {
+                    return false;
+                }
+            }
+            if (Integer.parseInt(octet) > 255) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private boolean isTrustedProxy(String remoteAddr) {

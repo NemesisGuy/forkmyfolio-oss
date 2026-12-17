@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.17] - 2026-12-17
+
+### 🐛 Fixes
+
+- **Per-visitor rate-limit buckets behind the Cloudflare Tunnel
+  (§27n).** Client-IP resolution previously took the last
+  X-Forwarded-For entry — behind cloudflared + the bundled nginx
+  that is the tunnel container's IP, identical for every visitor, so
+  all anonymous traffic shared one bucket (and downloads shared
+  50/hour per portfolio across *all* visitors). Guest buckets now
+  resolve the real visitor IP: `CF-Connecting-IP` from the trusted
+  proxy peer first, else the rightmost untrusted XFF hop (forged
+  left entries ignored). Credential (auth) routes keep the strict
+  last-entry rule. Guest download budget raised 50 → 100/hour
+  (rendered PDFs are cached since v1.4.8.16, so marginal cost ≈ 0).
+
 ## [1.4.8.16] - 2026-12-17
 
 ### ⚡ Performance
