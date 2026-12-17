@@ -44,6 +44,12 @@ class PortfolioDownloadControllerTest {
     @Mock
     private UserService userService;
 
+    @Mock
+    private org.springframework.cache.CacheManager cacheManager;
+
+    @Mock
+    private com.forkmyfolio.cache.StampedeGuard stampedeGuard;
+
     @InjectMocks
     private PortfolioDownloadController portfolioDownloadController;
 

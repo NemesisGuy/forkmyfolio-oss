@@ -6,6 +6,7 @@ import com.forkmyfolio.exception.ResourceNotFoundException;
 import com.forkmyfolio.model.User;
 import com.forkmyfolio.model.enums.ExportVisibility;
 import com.forkmyfolio.model.enums.VisitorStatType;
+import com.forkmyfolio.cache.StampedeGuard;
 import com.forkmyfolio.service.PortfolioService;
 import com.forkmyfolio.service.UserService;
 import com.forkmyfolio.service.impl.MarkdownGenerationService;
@@ -16,8 +17,15 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 
 @RestController
 @RequestMapping("/api/v1/portfolios")
@@ -30,6 +38,22 @@ public class PortfolioDownloadController {
         private final MarkdownGenerationService markdownGenerationService;
         private final PortfolioService portfolioService;
         private final UserService userService;
+        private final CacheManager cacheManager;
+        private final StampedeGuard stampedeGuard;
+
+        /** §27m: public-portfolio JSON cache (content-hash source for PDF keys). */
+        private static final String PORTFOLIO_CACHE = "publicPortfolios";
+
+        /** §27m: rendered-PDF cache (public audience only; see downloadPortfolioAsPdf). */
+        private static final String PDF_CACHE = "pdfDownloads";
+
+        /** §27m: cached PDF payload (bytes + download filename). */
+        record CachedPdf(byte[] content, String filename) {
+        }
+
+        /** §27m: cache lookup result + its X-Cache outcome (HIT/MISS). */
+        record PdfCacheResult(CachedPdf pdf, String outcome) {
+        }
 
         /**
          * Phase 8 (PRV-1): resolves the export visibility contract for a
@@ -58,19 +82,28 @@ public class PortfolioDownloadController {
                 // FIX: Adhere to architectural rules. Controller fetches the entity, service
                 // operates on it.
                 User user = portfolioService.getPublicPortfolioUserBySlug(slug);
+                ExportVisibility visibility = resolveVisibility(user);
+
+                // §27m: PUBLIC downloads are cached in Redis, keyed by a hash of
+                // the already-cached public portfolio JSON — any content edit
+                // evicts that JSON, which re-keys the PDF automatically (no
+                // separate invalidation wiring). Rendering a PDF is our most
+                // expensive per-request work (~0.5-2s), so repeat downloads
+                // (recruiters, bursts after a deploy) become a cache HIT.
+                // OWNER requests always BYPASS (fresh render, hidden content).
+                // The pdfDownloads TTL (10 min) backstops the one input the
+                // hash cannot see: template/cover-letter settings changes.
+                if (visibility == ExportVisibility.PUBLIC) {
+                        PdfCacheResult cached = tryPublicPdfCache(slug, user, template);
+                        if (cached != null) {
+                                return pdfResponse(cached.pdf().content(), cached.pdf().filename(), cached.outcome());
+                        }
+                }
+
                 PdfGenerationService.PdfFile pdfFile = pdfGenerationService.generatePortfolioPdf(user, template,
-                                resolveVisibility(user));
-
-                HttpHeaders headers = new HttpHeaders();
-                headers.setContentType(MediaType.APPLICATION_PDF);
-                headers.setContentDisposition(org.springframework.http.ContentDisposition.attachment()
-                                .filename(pdfFile.suggestedFilename())
-                                .build());
-
-                return ResponseEntity.ok()
-                                .headers(headers)
-                                .contentLength(pdfFile.content().length)
-                                .body(pdfFile.content());
+                                visibility);
+                String outcome = storePublicPdfIfApplicable(slug, visibility, pdfFile);
+                return pdfResponse(pdfFile.content(), pdfFile.suggestedFilename(), outcome);
         }
 
         @GetMapping("/{slug}/markdown")
@@ -146,5 +179,132 @@ public class PortfolioDownloadController {
                                 .headers(headers)
                                 .contentLength(pdfFile.content().length)
                                 .body(pdfFile.content());
+        }
+
+        // ------------------------------------------------------------------
+        // §27m: public PDF cache (content-hash keyed, single-flight)
+        // ------------------------------------------------------------------
+
+        /**
+         * Returns the cached public PDF for {@code slug}, generating and
+         * caching it under the stampede lock on a miss. Returns {@code null}
+         * when caching is not applicable right now (public JSON not yet
+         * cached — a normal page view warms it) so the caller generates
+         * directly (X-Cache: BYPASS).
+         */
+        private PdfCacheResult tryPublicPdfCache(String slug, User user, String template) {
+                String contentHash = publicContentHash(slug);
+                if (contentHash == null) {
+                        return null;
+                }
+                String pdfKey = pdfKeyFor(slug, contentHash);
+                Cache pdfCache = cacheManager.getCache(PDF_CACHE);
+                if (pdfCache == null) {
+                        return null;
+                }
+                CachedPdf hit = getCachedPdf(pdfCache, pdfKey);
+                if (hit != null) {
+                        return new PdfCacheResult(hit, "HIT");
+                }
+                StampedeGuard.LockHandle lock = stampedeGuard.tryAcquire("lock:stampede:pdfDownloads:" + pdfKey);
+                if (lock == null) {
+                        CachedPdf awaited = stampedeGuard.awaitValue(() -> getCachedPdf(pdfCache, pdfKey), 25, 100);
+                        return awaited != null ? new PdfCacheResult(awaited, "HIT") : null;
+                }
+                try {
+                        CachedPdf rechecked = getCachedPdf(pdfCache, pdfKey);
+                        if (rechecked != null) {
+                                return new PdfCacheResult(rechecked, "HIT");
+                        }
+                        PdfGenerationService.PdfFile pdfFile = pdfGenerationService.generatePortfolioPdf(user,
+                                        template, ExportVisibility.PUBLIC);
+                        CachedPdf fresh = new CachedPdf(pdfFile.content(), pdfFile.suggestedFilename());
+                        safePdfPut(pdfCache, pdfKey, fresh);
+                        return new PdfCacheResult(fresh, "MISS");
+                } finally {
+                        stampedeGuard.release(lock);
+                }
+        }
+
+        /**
+         * After a direct generation (lock timeout / cold-JSON fallback),
+         * best-effort store the result for the next requester. Returns the
+         * X-Cache outcome: BYPASS for owner/uncacheable, MISS otherwise
+         * (the caller already rendered fresh bytes for this request).
+         */
+        private String storePublicPdfIfApplicable(String slug, ExportVisibility visibility,
+                        PdfGenerationService.PdfFile pdfFile) {
+                if (visibility != ExportVisibility.PUBLIC) {
+                        return "BYPASS";
+                }
+                String contentHash = publicContentHash(slug);
+                if (contentHash == null) {
+                        return "BYPASS";
+                }
+                Cache pdfCache = cacheManager.getCache(PDF_CACHE);
+                if (pdfCache != null) {
+                        safePdfPut(pdfCache, pdfKeyFor(slug, contentHash),
+                                        new CachedPdf(pdfFile.content(), pdfFile.suggestedFilename()));
+                }
+                return "MISS";
+        }
+
+        private CachedPdf getCachedPdf(Cache pdfCache, String pdfKey) {
+                try {
+                        Cache.ValueWrapper wrapper = pdfCache.get(pdfKey);
+                        return (wrapper != null && wrapper.get() instanceof CachedPdf pdf) ? pdf : null;
+                } catch (RuntimeException e) {
+                        return null;
+                }
+        }
+
+        private void safePdfPut(Cache pdfCache, String pdfKey, CachedPdf pdf) {
+                try {
+                        pdfCache.put(pdfKey, pdf);
+                } catch (RuntimeException e) {
+                        // Redis hiccup: serve the freshly rendered PDF uncached.
+                }
+        }
+
+        private static String pdfKeyFor(String slug, String contentHash) {
+                return slug + ":PUBLIC:" + contentHash;
+        }
+
+        /** SHA-256 of the cached public portfolio JSON, or null when it is not cached. */
+        private String publicContentHash(String slug) {
+                Cache backups = cacheManager.getCache(PORTFOLIO_CACHE);
+                if (backups == null) {
+                        return null;
+                }
+                String json;
+                try {
+                        Cache.ValueWrapper wrapper = backups.get(slug);
+                        json = (wrapper != null && wrapper.get() instanceof String s) ? s : null;
+                } catch (RuntimeException e) {
+                        return null;
+                }
+                if (json == null) {
+                        return null;
+                }
+                try {
+                        byte[] digest = MessageDigest.getInstance("SHA-256")
+                                        .digest(json.getBytes(StandardCharsets.UTF_8));
+                        return HexFormat.of().formatHex(digest);
+                } catch (NoSuchAlgorithmException e) {
+                        return null;
+                }
+        }
+
+        private ResponseEntity<byte[]> pdfResponse(byte[] content, String filename, String cacheOutcome) {
+                HttpHeaders headers = new HttpHeaders();
+                headers.setContentType(MediaType.APPLICATION_PDF);
+                headers.setContentDisposition(org.springframework.http.ContentDisposition.attachment()
+                                .filename(filename)
+                                .build());
+                headers.set("X-Cache", cacheOutcome);
+                return ResponseEntity.ok()
+                                .headers(headers)
+                                .contentLength(content.length)
+                                .body(content);
         }
 }

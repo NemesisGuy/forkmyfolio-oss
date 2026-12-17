@@ -37,10 +37,19 @@ public class RedisConfig {
                 .withCacheConfiguration("userProjectDtos", dtoCacheConfiguration())
                 .withCacheConfiguration("userSkillDtos", dtoCacheConfiguration())
                 .withCacheConfiguration("userSettingDtos", dtoCacheConfiguration())
+                // §27m: rendered public PDFs, keyed by content hash (zip of the
+                // cached public JSON). Shorter TTL is the backstop for changes
+                // the hash cannot see (PDF-template / cover-letter settings,
+                // which live outside the public payload).
+                .withCacheConfiguration("pdfDownloads", dtoCacheConfiguration(Duration.ofMinutes(10)))
                 .build();
     }
 
     private RedisCacheConfiguration dtoCacheConfiguration() {
+        return dtoCacheConfiguration(Duration.ofMinutes(60));
+    }
+
+    private RedisCacheConfiguration dtoCacheConfiguration(Duration ttl) {
         ObjectMapper mapper = new ObjectMapper();
         mapper.registerModule(new JavaTimeModule());
         mapper.registerModule(new Hibernate6Module());
@@ -49,7 +58,7 @@ public class RedisConfig {
                 ObjectMapper.DefaultTyping.EVERYTHING,
                 JsonTypeInfo.As.PROPERTY);
         return RedisCacheConfiguration.defaultCacheConfig()
-                .entryTtl(Duration.ofMinutes(60))
+                .entryTtl(ttl)
                 .disableCachingNullValues()
                 .serializeValuesWith(RedisSerializationContext.SerializationPair
                         .fromSerializer(new GenericJackson2JsonRedisSerializer(mapper)));

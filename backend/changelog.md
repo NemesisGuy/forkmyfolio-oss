@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.16] - 2026-12-17
+
+### ⚡ Performance
+
+- **Cache-stampede single-flight (§27m).** The public portfolio
+  read-through cache (Redis, serialized JSON) now guards cold keys with
+  a Redis lock: on a MISS exactly one request assembles + populates,
+  contenders poll for the winner's value (25 × 100ms) and only fall
+  back to assembling on timeout. Lua compare-and-delete release,
+  5s lock TTL, and a failure cooldown so a Redis outage degrades to
+  the previous direct-assembly behavior with no added latency.
+- **Public PDF caching (§27m).** Visitor PDF downloads (the heaviest
+  per-request work: ~0.5–2s render) are cached in Redis under a
+  content-hash key derived from the already-cached public portfolio
+  JSON — any content edit evicts that JSON and re-keys the PDF
+  automatically. 10-minute TTL backstops template/cover-letter
+  setting changes (not in the public payload). Owner requests always
+  BYPASS and render fresh. Both paths report `X-Cache: HIT/MISS/BYPASS`.
+
 ## [1.4.8.15] - 2026-12-16
 
 ### ✨ Features

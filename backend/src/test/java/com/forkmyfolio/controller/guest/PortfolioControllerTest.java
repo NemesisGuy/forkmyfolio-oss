@@ -46,13 +46,16 @@ class PortfolioControllerTest {
     @Mock
     private CacheManager cacheManager;
 
+    @Mock
+    private com.forkmyfolio.cache.StampedeGuard stampedeGuard;
+
     private PortfolioController portfolioController;
 
     @BeforeEach
     void setUp() {
         // Real ObjectMapper: the controller serializes its own MISS response.
         portfolioController = new PortfolioController(portfolioService, portfolioMapper,
-                userSkillService, visitorStatsService, cacheManager, new ObjectMapper());
+                userSkillService, visitorStatsService, cacheManager, stampedeGuard, new ObjectMapper());
         mockMvc = MockMvcBuilders.standaloneSetup(portfolioController).build();
     }
 

@@ -14,6 +14,13 @@ import com.forkmyfolio.model.enums.Role;
 import com.forkmyfolio.repository.SkillRepository;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -70,6 +77,9 @@ public class BackupRestoreIntegrationTest extends AbstractMySqlIntegrationTest {
 
         @Autowired
         private com.forkmyfolio.repository.UserRepository userRepository;
+
+        @Autowired
+        private org.springframework.cache.CacheManager cacheManager;
 
         @BeforeEach
         void seedUserWithContent() throws Exception {
@@ -366,6 +376,104 @@ public class BackupRestoreIntegrationTest extends AbstractMySqlIntegrationTest {
                                 .header("Authorization", "Bearer " + jwt))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.data.isCarouselAutoRotate").value(true));
+        }
+
+        /**
+         * §27m: a cold public-portfolio key hit by a concurrent burst must
+         * single-flight — one assembly (MISS), the rest served from the
+         * winner's cached value (HIT), all with identical bodies.
+         */
+        @Test
+        void publicPortfolio_concurrentMiss_singleFlight() throws Exception {
+                mockMvc.perform(get("/api/v1/portfolios/" + slug)).andExpect(status().isOk());
+                org.springframework.cache.Cache cache = cacheManager.getCache("publicPortfolios");
+                assertThat(cache).isNotNull();
+                cache.evict(slug);
+
+                int threads = 8;
+                ExecutorService pool = Executors.newFixedThreadPool(threads);
+                CountDownLatch start = new CountDownLatch(1);
+                List<Future<String[]>> futures = new ArrayList<>();
+                for (int i = 0; i < threads; i++) {
+                        futures.add(pool.submit(() -> {
+                                start.await();
+                                var res = mockMvc.perform(get("/api/v1/portfolios/" + slug))
+                                                .andReturn().getResponse();
+                                return new String[] { String.valueOf(res.getStatus()),
+                                                res.getHeader("X-Cache"), res.getContentAsString() };
+                        }));
+                }
+                start.countDown();
+                List<String[]> results = new ArrayList<>();
+                try {
+                        for (Future<String[]> f : futures) {
+                                results.add(f.get(60, TimeUnit.SECONDS));
+                        }
+                } finally {
+                        pool.shutdownNow();
+                }
+
+                assertThat(results).allSatisfy(r -> assertThat(r[0]).isEqualTo("200"));
+                String body = results.get(0)[2];
+                assertThat(results).allSatisfy(r -> assertThat(r[2]).isEqualTo(body));
+                long misses = results.stream().filter(r -> "MISS".equals(r[1])).count();
+                assertThat(misses).isLessThanOrEqualTo(2);
+        }
+
+        /**
+         * §27m: public PDFs are cached under a content-hash key — first
+         * request MISS, repeats HIT with identical bytes, a content edit
+         * re-keys (MISS + new bytes), and the owner always BYPASSes.
+         */
+        @Test
+        void publicPdf_cachedAndRekeyedOnEdit() throws Exception {
+                // Warm the public JSON (the PDF content-hash source).
+                mockMvc.perform(get("/api/v1/portfolios/" + slug)).andExpect(status().isOk());
+
+                MvcResult first = mockMvc.perform(get("/api/v1/portfolios/" + slug + "/pdf"))
+                                .andExpect(status().isOk()).andReturn();
+                assertThat(first.getResponse().getHeader("X-Cache")).isEqualTo("MISS");
+                byte[] firstBytes = first.getResponse().getContentAsByteArray();
+                assertThat(firstBytes.length).isGreaterThan(1000);
+
+                MvcResult second = mockMvc.perform(get("/api/v1/portfolios/" + slug + "/pdf"))
+                                .andExpect(status().isOk()).andReturn();
+                assertThat(second.getResponse().getHeader("X-Cache")).isEqualTo("HIT");
+                assertThat(second.getResponse().getContentAsByteArray()).isEqualTo(firstBytes);
+
+                // Edit content -> public JSON evicted -> PDF re-keys.
+                MvcResult before = mockMvc.perform(get("/api/v1/me/projects")
+                                .header("Authorization", "Bearer " + jwt))
+                                .andExpect(status().isOk()).andReturn();
+                String uuid = null;
+                for (var node : objectMapper.readTree(before.getResponse().getContentAsString()).path("data")) {
+                        if (projectTitle.equals(node.path("title").asText())) {
+                                uuid = node.path("uuid").asText();
+                        }
+                }
+                assertThat(uuid).isNotBlank();
+                String editedTitle = projectTitle + " Edited";
+                mockMvc.perform(put("/api/v1/me/projects/" + uuid)
+                                .header("Authorization", "Bearer " + jwt)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                {"title": "%s", "description": "Pdf cache pin edit",
+                                                 "visible": true, "displayOrder": 3,
+                                                 "skills": [], "keyFeatures": []}
+                                                """.formatted(editedTitle)))
+                                .andExpect(status().isOk());
+
+                mockMvc.perform(get("/api/v1/portfolios/" + slug)).andExpect(status().isOk());
+                MvcResult third = mockMvc.perform(get("/api/v1/portfolios/" + slug + "/pdf"))
+                                .andExpect(status().isOk()).andReturn();
+                assertThat(third.getResponse().getHeader("X-Cache")).isEqualTo("MISS");
+                assertThat(third.getResponse().getContentAsByteArray()).isNotEqualTo(firstBytes);
+
+                // The owner always renders fresh (BYPASS) — hidden content included.
+                MvcResult owner = mockMvc.perform(get("/api/v1/portfolios/" + slug + "/pdf")
+                                .header("Authorization", "Bearer " + jwt))
+                                .andExpect(status().isOk()).andReturn();
+                assertThat(owner.getResponse().getHeader("X-Cache")).isEqualTo("BYPASS");
         }
 
         @Test

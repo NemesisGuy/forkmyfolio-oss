@@ -58,6 +58,9 @@ class PortfolioControllerCacheTest {
     private VisitorStatsService visitorStatsService;
     @Mock
     private CacheManager cacheManager;
+
+    @Mock
+    private com.forkmyfolio.cache.StampedeGuard stampedeGuard;
     @Mock
     private Cache cache;
     @Mock
@@ -79,7 +82,7 @@ class PortfolioControllerCacheTest {
         // Real ObjectMapper (the controller serializes the wrapper on MISS);
         // everything else is the mock set above.
         portfolioController = new PortfolioController(portfolioService, portfolioMapper,
-                userSkillService, visitorStatsService, cacheManager, new ObjectMapper());
+                userSkillService, visitorStatsService, cacheManager, stampedeGuard, new ObjectMapper());
         mockMvc = MockMvcBuilders.standaloneSetup(portfolioController).build();
         dto = new PortfolioDto();
     }

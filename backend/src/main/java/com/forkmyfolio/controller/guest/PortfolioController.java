@@ -11,6 +11,7 @@ import com.forkmyfolio.model.UserSkill;
 import com.forkmyfolio.model.enums.VisitorStatType;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.forkmyfolio.cache.StampedeGuard;
 import com.forkmyfolio.service.PortfolioService;
 import com.forkmyfolio.service.UserSkillService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -47,6 +48,7 @@ public class PortfolioController {
     private final UserSkillService userSkillService;
     private final com.forkmyfolio.service.impl.VisitorStatsService visitorStatsService;
     private final CacheManager cacheManager;
+    private final StampedeGuard stampedeGuard;
     private final ObjectMapper objectMapper;
 
     /** Cache name shared with every mutation path's {@code @CacheEvict}. */
@@ -123,25 +125,42 @@ public class PortfolioController {
             cacheOutcome = "BYPASS";
         }
 
-        if (responseBody == null) {
-            User user = portfolioService.getPublicPortfolioUserBySlug(slug);
-            Map<UUID, UserSkill> skillLookup = userSkillService.getUserSkillLookupMap(user);
-            PortfolioDto portfolioDto = portfolioMapper.toDto(user, skillLookup);
-            String json;
-            try {
-                json = objectMapper.writeValueAsString(new ApiResponseWrapper<>(portfolioDto));
-            } catch (JsonProcessingException e) {
-                // Never expected for generated DTO trees; if it ever happens,
-                // fail loudly rather than cache a broken representation.
-                throw new IllegalStateException("Failed to serialize public portfolio response for slug '" + slug + "'", e);
+        if (responseBody == null && cache != null) {
+            // §27m single-flight: on a cold/expired/evicted key exactly one
+            // request assembles + populates the cache; contenders poll for
+            // the winner's value instead of stampeding the DB. Any failure
+            // (Redis down, lock timeout) falls through to direct assembly.
+            StampedeGuard.LockHandle lock = stampedeGuard.tryAcquire(lockKeyFor(slug));
+            if (lock != null) {
+                try {
+                    String rechecked = safeCacheGetString(cache, slug);
+                    if (rechecked != null) {
+                        responseBody = rechecked.getBytes(StandardCharsets.UTF_8);
+                        cacheOutcome = "HIT";
+                    } else {
+                        String json = assemblePortfolioJson(slug);
+                        safeCachePut(cache, slug, json);
+                        responseBody = json.getBytes(StandardCharsets.UTF_8);
+                        cacheOutcome = "MISS";
+                    }
+                } finally {
+                    stampedeGuard.release(lock);
+                }
+            } else {
+                String awaited = stampedeGuard.awaitValue(() -> safeCacheGetString(cache, slug), 25, 100);
+                if (awaited != null) {
+                    responseBody = awaited.getBytes(StandardCharsets.UTF_8);
+                    cacheOutcome = "HIT";
+                }
             }
+        }
+        if (responseBody == null) {
+            // BYPASS (authenticated), Redis-down fallback, or stampede
+            // timeout: assemble directly — correctness first, as before §27m.
+            String json = assemblePortfolioJson(slug);
             responseBody = json.getBytes(StandardCharsets.UTF_8);
             if (cache != null) {
-                try {
-                    cache.put(slug, json);
-                } catch (RuntimeException e) {
-                    log.warn("Cache write failed for slug '{}' — serving uncached response: {}", slug, e.getMessage());
-                }
+                safeCachePut(cache, slug, json);
             }
         }
 
@@ -180,5 +199,44 @@ public class PortfolioController {
         return authentication != null
                 && authentication.isAuthenticated()
                 && authentication.getPrincipal() instanceof UserDetails;
+    }
+
+    /** §27m: single-flight lock key for one slug's portfolio assembly. */
+    private static String lockKeyFor(String slug) {
+        return "lock:stampede:publicPortfolios:" + slug;
+    }
+
+    /** Cache read that never throws: any Redis hiccup reads as a miss. */
+    private String safeCacheGetString(Cache cache, String key) {
+        try {
+            Cache.ValueWrapper wrapper = cache.get(key);
+            return (wrapper != null && wrapper.get() instanceof String s) ? s : null;
+        } catch (RuntimeException e) {
+            log.debug("Portfolio cache read failed for '{}' (treating as miss): {}", key, e.getMessage());
+            return null;
+        }
+    }
+
+    /** Cache write that never throws: a failed put just serves uncached. */
+    private void safeCachePut(Cache cache, String key, String json) {
+        try {
+            cache.put(key, json);
+        } catch (RuntimeException e) {
+            log.warn("Cache write failed for slug '{}' — serving uncached response: {}", key, e.getMessage());
+        }
+    }
+
+    /** Assembles + serializes the public portfolio JSON (the pre-§27m MISS path). */
+    private String assemblePortfolioJson(String slug) {
+        User user = portfolioService.getPublicPortfolioUserBySlug(slug);
+        Map<UUID, UserSkill> skillLookup = userSkillService.getUserSkillLookupMap(user);
+        PortfolioDto portfolioDto = portfolioMapper.toDto(user, skillLookup);
+        try {
+            return objectMapper.writeValueAsString(new ApiResponseWrapper<>(portfolioDto));
+        } catch (JsonProcessingException e) {
+            // Never expected for generated DTO trees; if it ever happens,
+            // fail loudly rather than cache a broken representation.
+            throw new IllegalStateException("Failed to serialize public portfolio response for slug '" + slug + "'", e);
+        }
     }
 }
