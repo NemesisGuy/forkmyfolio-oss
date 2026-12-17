@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.19] - 2026-12-17
+
+### ⚡ Performance
+
+- **Nuxt HTML edge cache for public pages (§27n follow-up).** SSR
+  rendering is single-threaded and ceilings at ~19 req/s for a
+  31-project page on staging regardless of container CPU. Release
+  builds now enable Nitro route-rule SWR caching (landing 300s,
+  slug pages 60s) via `--build-arg NUXT_HTML_CACHE=on` (DEV/e2e
+  builds omit it and always render fresh). Cached pages serve in
+  ~5–25ms; measured 788 req/s sustained on DEV at 20 workers.
+  Edits become visible within the TTL (public SSR is
+  auth-independent, so shared caching is safe).
+
 ## [1.4.8.18] - 2026-12-17
 
 ### ⚡ Performance

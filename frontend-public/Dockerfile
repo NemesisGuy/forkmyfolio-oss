@@ -4,6 +4,11 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
+# §27n: enable the Nitro HTML edge cache in RELEASE builds only:
+#   docker build --build-arg NUXT_HTML_CACHE=on ...
+# DEV/e2e builds omit the arg (fresh renders always).
+ARG NUXT_HTML_CACHE=
+ENV NUXT_HTML_CACHE=$NUXT_HTML_CACHE
 RUN npm run build
 
 # Production stage

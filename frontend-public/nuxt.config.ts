@@ -29,6 +29,19 @@ export default defineNuxtConfig({
       ]
     }
   },
+  // §27n: Nitro HTML edge cache for public slug pages (build-time gated by
+  // NUXT_HTML_CACHE=on — release Docker builds pass it; DEV/e2e builds omit
+  // it so tests always render fresh). SSR rendering is single-threaded:
+  // measured ceiling ~19 req/s for a 31-project page on staging, CPU-bound
+  // regardless of container quota. SWR serves cached HTML instantly and
+  // revalidates in the background; content edits become visible within
+  // the TTL (60s slug pages, 300s landing). Public SSR never depends on
+  // auth (anonymous payload), so shared caching is safe.
+  routeRules: process.env.NUXT_HTML_CACHE === 'on' ? {
+    '/': { swr: 300 },
+    '/:slug': { swr: 60 },
+    '/:slug/**': { swr: 60 },
+  } : {},
   css: [
     'bootstrap/dist/css/bootstrap.min.css',
     '@/assets/css/common.css',
