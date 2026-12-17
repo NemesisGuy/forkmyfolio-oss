@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.18] - 2026-12-17
+
+### ⚡ Performance
+
+- **Guest download bucket resized (§27n follow-up).** 100/hour →
+  **400 per 10 minutes** per (visitor IP, slug), refill period switched
+  from hours to minutes (auth downloads stay 100/60min). Sized so
+  legitimate bursts and benchmarks aren't walled instantly while
+  still bounding render abuse; cached PDF HITs cost ~nothing.
+  (Also fixes a stale `@Value` default that had kept the effective
+  guest budget at 50 despite the v1.4.8.17 constant raise.)
+
 ## [1.4.8.17] - 2026-12-17
 
 ### 🐛 Fixes

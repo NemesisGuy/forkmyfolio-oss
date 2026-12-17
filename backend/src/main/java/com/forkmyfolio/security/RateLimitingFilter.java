@@ -50,9 +50,9 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     private static final int DEFAULT_GUEST_GENERAL_REFILL = 1000;
     private static final int DEFAULT_GUEST_GENERAL_REFILL_MINUTES = 1;
 
-    private static final int DEFAULT_GUEST_DOWNLOAD_CAPACITY = 100;
-    private static final int DEFAULT_GUEST_DOWNLOAD_REFILL = 100;
-    private static final int DEFAULT_GUEST_DOWNLOAD_REFILL_HOURS = 1;
+    private static final int DEFAULT_GUEST_DOWNLOAD_CAPACITY = 400;
+    private static final int DEFAULT_GUEST_DOWNLOAD_REFILL = 400;
+    private static final int DEFAULT_GUEST_DOWNLOAD_REFILL_MINUTES = 10;
 
     private static final int DEFAULT_AUTH_GENERAL_CAPACITY = 2000;
     private static final int DEFAULT_AUTH_GENERAL_REFILL = 2000;
@@ -60,7 +60,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
 
     private static final int DEFAULT_AUTH_DOWNLOAD_CAPACITY = 100;
     private static final int DEFAULT_AUTH_DOWNLOAD_REFILL = 100;
-    private static final int DEFAULT_AUTH_DOWNLOAD_REFILL_HOURS = 1;
+    private static final int DEFAULT_AUTH_DOWNLOAD_REFILL_MINUTES = 60;
 
     // Analytics (DEF-1): reporting endpoints are cached server-side; a modest
     // budget per identity is plenty for dashboard polling and blocks abuse
@@ -103,17 +103,20 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     @Value("${app.rate-limit.guest-general-refill-minutes:1}")
     private int guestGeneralRefillMinutes = DEFAULT_GUEST_GENERAL_REFILL_MINUTES;
 
-    // Guest downloads: 100/hour, bucketed per (client IP, portfolio slug).
-    @Value("${app.rate-limit.guest-download-capacity:100}")
+    // Guest downloads: 400 per 10 minutes, bucketed per (client IP, slug).
+    // Sized for benching + legitimate recruiter bursts; rendered PDFs are
+    // cached (§27m) so a HIT costs ~nothing — the bucket bounds abuse of
+    // the *render* path, not bandwidth.
+    @Value("${app.rate-limit.guest-download-capacity:400}")
     private int guestDownloadCapacity = DEFAULT_GUEST_DOWNLOAD_CAPACITY;
 
-    @Value("${app.rate-limit.guest-download-refill:50}")
+    @Value("${app.rate-limit.guest-download-refill:400}")
     private int guestDownloadRefill = DEFAULT_GUEST_DOWNLOAD_REFILL;
 
-    @Value("${app.rate-limit.guest-download-refill-hours:1}")
-    private int guestDownloadRefillHours = DEFAULT_GUEST_DOWNLOAD_REFILL_HOURS;
+    @Value("${app.rate-limit.guest-download-refill-minutes:10}")
+    private int guestDownloadRefillMinutes = DEFAULT_GUEST_DOWNLOAD_REFILL_MINUTES;
 
-    // Authenticated public API: 2000 requests/minute, 100 downloads/hour.
+    // Authenticated public API: 2000 requests/minute, 100 downloads/60min.
     @Value("${app.rate-limit.auth-general-capacity:2000}")
     private int authGeneralCapacity = DEFAULT_AUTH_GENERAL_CAPACITY;
 
@@ -129,8 +132,8 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     @Value("${app.rate-limit.auth-download-refill:100}")
     private int authDownloadRefill = DEFAULT_AUTH_DOWNLOAD_REFILL;
 
-    @Value("${app.rate-limit.auth-download-refill-hours:1}")
-    private int authDownloadRefillHours = DEFAULT_AUTH_DOWNLOAD_REFILL_HOURS;
+    @Value("${app.rate-limit.auth-download-refill-minutes:60}")
+    private int authDownloadRefillMinutes = DEFAULT_AUTH_DOWNLOAD_REFILL_MINUTES;
 
     @Value("${app.rate-limit.guest-analytics-capacity:30}")
     private int guestAnalyticsCapacity = DEFAULT_GUEST_ANALYTICS_CAPACITY;
@@ -424,10 +427,10 @@ public class RateLimitingFilter extends OncePerRequestFilter {
             limit = isAuthenticated
                     ? bandwidth(authDownloadCapacity, DEFAULT_AUTH_DOWNLOAD_CAPACITY,
                             authDownloadRefill, DEFAULT_AUTH_DOWNLOAD_REFILL,
-                            authDownloadRefillHours, DEFAULT_AUTH_DOWNLOAD_REFILL_HOURS, true)
+                            authDownloadRefillMinutes, DEFAULT_AUTH_DOWNLOAD_REFILL_MINUTES, false)
                     : bandwidth(guestDownloadCapacity, DEFAULT_GUEST_DOWNLOAD_CAPACITY,
                             guestDownloadRefill, DEFAULT_GUEST_DOWNLOAD_REFILL,
-                            guestDownloadRefillHours, DEFAULT_GUEST_DOWNLOAD_REFILL_HOURS, true);
+                            guestDownloadRefillMinutes, DEFAULT_GUEST_DOWNLOAD_REFILL_MINUTES, false);
         } else {
             limit = isAuthenticated
                     ? bandwidth(authGeneralCapacity, DEFAULT_AUTH_GENERAL_CAPACITY,

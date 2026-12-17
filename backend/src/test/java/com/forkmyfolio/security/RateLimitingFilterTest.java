@@ -109,11 +109,11 @@ class RateLimitingFilterTest {
         PrintWriter printWriter = new PrintWriter(stringWriter);
         when(response.getWriter()).thenReturn(printWriter);
 
-        for (int i = 0; i < 100; i++) {
+        for (int i = 0; i < 400; i++) {
             rateLimitingFilter.doFilter(request, response, filterChain);
         }
 
-        // 101st download for Jane is blocked
+        // 401st download for Jane is blocked
         rateLimitingFilter.doFilter(request, response, filterChain);
         verify(response).setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
 
@@ -123,7 +123,7 @@ class RateLimitingFilterTest {
         rateLimitingFilter.doFilter(request, response, filterChain);
 
         verify(response, never()).setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-        verify(filterChain, times(101)).doFilter(request, response);
+        verify(filterChain, times(401)).doFilter(request, response);
     }
 
     @Test
@@ -137,16 +137,16 @@ class RateLimitingFilterTest {
         PrintWriter printWriter = new PrintWriter(stringWriter);
         when(response.getWriter()).thenReturn(printWriter);
 
-        // Exhaust the bucket (guest download limit is 100 per hour, §27n)
-        for (int i = 0; i < 100; i++) {
+        // Exhaust the bucket (guest download limit is 400 per 10 minutes, §27n)
+        for (int i = 0; i < 400; i++) {
             rateLimitingFilter.doFilter(request, response, filterChain);
         }
 
-        // The 101st request should be blocked
+        // The 401st request should be blocked
         rateLimitingFilter.doFilter(request, response, filterChain);
 
         verify(response).setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-        verify(filterChain, times(100)).doFilter(request, response);
+        verify(filterChain, times(400)).doFilter(request, response);
     }
 
     @Test
@@ -322,9 +322,9 @@ class RateLimitingFilterTest {
         assertEquals(1000, ReflectionTestUtils.getField(rateLimitingFilter, "guestGeneralRefill"));
         assertEquals(1, ReflectionTestUtils.getField(rateLimitingFilter, "guestGeneralRefillMinutes"));
 
-        assertEquals(100, ReflectionTestUtils.getField(rateLimitingFilter, "guestDownloadCapacity"));
-        assertEquals(100, ReflectionTestUtils.getField(rateLimitingFilter, "guestDownloadRefill"));
-        assertEquals(1, ReflectionTestUtils.getField(rateLimitingFilter, "guestDownloadRefillHours"));
+        assertEquals(400, ReflectionTestUtils.getField(rateLimitingFilter, "guestDownloadCapacity"));
+        assertEquals(400, ReflectionTestUtils.getField(rateLimitingFilter, "guestDownloadRefill"));
+        assertEquals(10, ReflectionTestUtils.getField(rateLimitingFilter, "guestDownloadRefillMinutes"));
 
         assertEquals(2000, ReflectionTestUtils.getField(rateLimitingFilter, "authGeneralCapacity"));
         assertEquals(2000, ReflectionTestUtils.getField(rateLimitingFilter, "authGeneralRefill"));
@@ -332,7 +332,7 @@ class RateLimitingFilterTest {
 
         assertEquals(100, ReflectionTestUtils.getField(rateLimitingFilter, "authDownloadCapacity"));
         assertEquals(100, ReflectionTestUtils.getField(rateLimitingFilter, "authDownloadRefill"));
-        assertEquals(1, ReflectionTestUtils.getField(rateLimitingFilter, "authDownloadRefillHours"));
+        assertEquals(60, ReflectionTestUtils.getField(rateLimitingFilter, "authDownloadRefillMinutes"));
 
         assertEquals(30, ReflectionTestUtils.getField(rateLimitingFilter, "guestAnalyticsCapacity"));
         assertEquals(30, ReflectionTestUtils.getField(rateLimitingFilter, "guestAnalyticsRefill"));
