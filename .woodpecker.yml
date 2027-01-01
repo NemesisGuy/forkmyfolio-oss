@@ -40,7 +40,7 @@ steps:
     image: maven:3.9-eclipse-temurin-21
     commands:
       - echo "Running backend tests..."
-      - cd backend && ./mvnw -B test -DargLine="-Xmx2560m @{argLine}"
+      - cd backend && ./mvnw -B test -DargLine="-Xmx2560m"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - m2-cache:/root/.m2/repository
