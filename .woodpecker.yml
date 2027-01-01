@@ -43,7 +43,7 @@ steps:
       - cd backend && ./mvnw -B test
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      # - m2-cache:/root/.m2/repository   # optional persistent Maven cache
+      - m2-cache:/root/.m2/repository
     environment:
       TESTCONTAINERS_RYUK_DISABLED: "true"
     when:
@@ -51,6 +51,11 @@ steps:
 
   test-frontend-admin:
     image: node:22-alpine
+    depends_on: [test-backend]
+    environment:
+      NODE_OPTIONS: "--max-old-space-size=3072"
+    volumes:
+      - npm-cache:/root/.npm
     commands:
       - echo "Running admin frontend unit tests + lint..."
       - cd frontend-admin && npm ci --no-audit --no-fund
@@ -61,6 +66,11 @@ steps:
 
   test-frontend-public:
     image: node:22-alpine
+    depends_on: [test-frontend-admin]
+    environment:
+      NODE_OPTIONS: "--max-old-space-size=3072"
+    volumes:
+      - npm-cache:/root/.npm
     commands:
       - echo "Running public frontend unit tests..."
       - cd frontend-public && npm ci --no-audit --no-fund
