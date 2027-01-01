@@ -46,8 +46,8 @@ steps:
       - m2-cache:/root/.m2/repository
     environment:
       TESTCONTAINERS_RYUK_DISABLED: "true"
-      JAVA_TOOL_OPTIONS: "-Xmx3g"
-      MAVEN_OPTS: "-Xmx1g"
+      JAVA_TOOL_OPTIONS: "-Xmx2048m"
+      MAVEN_OPTS: "-Xmx512m"
     when:
       event: [push, tag, manual]
 
