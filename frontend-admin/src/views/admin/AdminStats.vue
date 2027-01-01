@@ -352,7 +352,6 @@ import {
   AnalyticsConfig,
   AnalyticsConnectionTest,
   AnalyticsMetricRow,
-  AnalyticsMetricType,
   AnalyticsSummary,
   AnalyticsTimeSeries,
   getAdminAnalyticsMetrics,
@@ -574,9 +573,9 @@ const loadDashboard = async () => {
     countries.value = ctry;
     browsers.value = brws;
     devices.value = dev;
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Failed to load analytics dashboard', err);
-    dashboardError.value = err?.message || 'The analytics provider could not be reached.';
+    dashboardError.value = err instanceof Error ? err.message : 'The analytics provider could not be reached.';
     summary.value = null;
     timeSeries.value = null;
   } finally {
@@ -609,9 +608,9 @@ const handleSaveSettings = async () => {
     if (dashboardAvailable.value) {
       await loadDashboard();
     }
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Save failed', err);
-    errorMessage.value = err?.message || 'Failed to save configuration.';
+    errorMessage.value = err instanceof Error ? err.message : 'Failed to save configuration.';
     showErrorModal.value = true;
   } finally {
     isSaving.value = false;
@@ -628,8 +627,8 @@ const handleTestConnection = async () => {
       await handleSaveSettings();
     }
     testResult.value = await testAnalyticsConnection();
-  } catch (err: any) {
-    testResult.value = {success: false, message: err?.message || 'Connection test failed.', providerStatus: null};
+  } catch (err: unknown) {
+    testResult.value = {success: false, message: err instanceof Error ? err.message : 'Connection test failed.', providerStatus: null};
   } finally {
     isTesting.value = false;
   }

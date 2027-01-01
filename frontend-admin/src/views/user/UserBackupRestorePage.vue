@@ -106,7 +106,7 @@ const error = ref<string | null>(null);
 const successMessage = ref<string | null>(null);
 const backupToken = ref<string | null>(localStorage.getItem('myBackupToken') || null);
 const passwordModalVisible = ref(false);
-const pendingTokenResolver = ref<null | { resolve: (t:string|null)=>void; reject: (e:any)=>void }>(null);
+const pendingTokenResolver = ref<null | { resolve: (t:string|null)=>void; reject: (e:unknown)=>void }>(null);
 
 const fileInput = ref<HTMLInputElement | null>(null);
 const selectedFile = ref<File | null>(null);

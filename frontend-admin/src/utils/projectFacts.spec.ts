@@ -40,7 +40,7 @@ describe('projectFacts', () => {
   it('splitFeaturedProjects: none featured = all cards (legacy)', () => {
     const all = [{ title: 'A' }, { title: 'B', featured: false }];
     const split = splitFeaturedProjects(all);
-    expect(split.featured.map((p: any) => p.title)).toEqual(['A', 'B']);
+    expect(split.featured.map((p: { title: string }) => p.title)).toEqual(['A', 'B']);
     expect(split.overflow).toEqual([]);
   });
 
@@ -51,8 +51,8 @@ describe('projectFacts', () => {
       { title: 'C', featured: true },
       { title: 'D', featured: false },
     ]);
-    expect(split.featured.map((p: any) => p.title)).toEqual(['A', 'C']);
-    expect(split.overflow.map((p: any) => p.title)).toEqual(['B', 'D']);
+    expect(split.featured.map((p: { title: string }) => p.title)).toEqual(['A', 'C']);
+    expect(split.overflow.map((p: { title: string }) => p.title)).toEqual(['B', 'D']);
   });
 
   it('architecture row combines styles + note (§27h)', () => {

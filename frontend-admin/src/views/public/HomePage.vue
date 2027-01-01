@@ -261,7 +261,7 @@
  * and private portfolio states.
  */
 import {computed, onMounted, ref, watch, type Ref} from 'vue';
-import { Lock, AlertTriangle, UserCircle, FileDown, Mail, Linkedin, Github, Globe, Twitter, Link, FileText, File, FileCode2 } from 'lucide-vue-next';
+import { Lock, AlertTriangle, UserCircle, FileDown, Mail, Linkedin, Github, Globe, Twitter, Link, File, FileCode2 } from 'lucide-vue-next';
 import {Modal} from 'bootstrap';
 import {usePublicPortfolioStore} from '@/stores/publicPortfolioStore.js';
 import {authService} from '@/services/authService.js';
