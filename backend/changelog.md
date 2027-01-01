@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.20] - 2027-01-01
+
+### ✨ Features
+
+- **Brief CV featured shortlist + "See more projects" (§27o).** The
+  BRIEF presentation format now defaults its Projects section to the
+  owner's featured projects (max 6, existing display order); explicit
+  per-item Brief matrix Include/Exclude still wins over the default.
+  Excluded *public* projects render as **"See more projects (N)"**
+  linking to the absolute `/{slug}/projects` URL (clickable in
+  forwarded PDFs) in every PDF template and in Markdown. FULL format
+  and public downloads are unchanged; 0 featured omits the section
+  and the link cleanly. The absolute base is per-environment config
+  (`APP_PUBLIC_BASE_URL`, empty = no link). Presentation item
+  visibility is now grouped by category (Experience, Projects,
+  Skills, Qualifications, Testimonials).
+
 ## [1.4.8.19] - 2026-12-17
 
 ### ⚡ Performance

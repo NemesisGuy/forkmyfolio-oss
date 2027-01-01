@@ -137,6 +137,10 @@ public class MarkdownGenerationService {
                         if (hasAdditional) {
                             appendAdditionalProjects(md, data.additionalProjects());
                         }
+                        if (data.hasSeeMoreProjects()) {
+                            md.append("- **[").append(data.seeMoreProjectsLabel()).append("](")
+                                    .append(data.seeMoreProjectsUrl()).append(")**\n\n");
+                        }
                         md.append("---\n\n");
                     }
                 }

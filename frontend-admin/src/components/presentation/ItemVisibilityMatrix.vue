@@ -24,39 +24,47 @@
         <tr v-if="items.length === 0">
           <td class="text-muted" colspan="4">No profile items to configure yet.</td>
         </tr>
-        <tr
-          v-for="item in items"
-          :key="`${item.itemType}:${item.itemUuid}`"
-          :data-item-type="item.itemType"
-          :data-item-uuid="item.itemUuid"
-        >
-          <td>
-            <span class="item-label">{{ displayLabel(item) }}</span>
-            <small v-if="item.description" class="d-block text-muted">{{ item.description }}</small>
-          </td>
-          <td
-            v-for="field in VISIBILITY_FIELDS"
-            :key="field"
-            :class="{'table-active': field === activeField}"
+        <template v-for="group in groupedItems" :key="group.type">
+          <tr class="item-group-row" :data-category="group.type">
+            <td colspan="4">
+              <span class="item-group-label">{{ group.label }}</span>
+              <span class="item-group-count">({{ group.items.length }})</span>
+            </td>
+          </tr>
+          <tr
+            v-for="item in group.items"
+            :key="`${item.itemType}:${item.itemUuid}`"
+            :data-item-type="item.itemType"
+            :data-item-uuid="item.itemUuid"
           >
-            <select
-              :value="item[field]"
-              :aria-label="`${displayLabel(item)} ${field} visibility`"
-              :data-format="field"
-              :disabled="disabled"
-              class="form-select form-select-sm visibility-select"
-              @change="updateVisibility(item, field, $event)"
+            <td>
+              <span class="item-label">{{ displayLabel(item) }}</span>
+              <small v-if="item.description" class="d-block text-muted">{{ item.description }}</small>
+            </td>
+            <td
+              v-for="field in VISIBILITY_FIELDS"
+              :key="field"
+              :class="{'table-active': field === activeField}"
             >
-              <option
-                v-for="option in VISIBILITY_OPTIONS"
-                :key="option"
-                :value="option"
+              <select
+                :value="item[field]"
+                :aria-label="`${displayLabel(item)} ${field} visibility`"
+                :data-format="field"
+                :disabled="disabled"
+                class="form-select form-select-sm visibility-select"
+                @change="updateVisibility(item, field, $event)"
               >
-                {{ VISIBILITY_LABELS[option] }}
-              </option>
-            </select>
-          </td>
-        </tr>
+                <option
+                  v-for="option in VISIBILITY_OPTIONS"
+                  :key="option"
+                  :value="option"
+                >
+                  {{ VISIBILITY_LABELS[option] }}
+                </option>
+              </select>
+            </td>
+          </tr>
+        </template>
       </tbody>
     </table>
   </div>
@@ -86,6 +94,29 @@ const emit = defineEmits<{
 }>();
 
 const activeField = computed<VisibilityField>(() => props.format.toLowerCase() as VisibilityField);
+
+/** §27o: items grouped by category (Experience, Projects, Skills…) in a
+ * stable display order, unknown types last under their raw type name. */
+const CATEGORY_ORDER = ['EXPERIENCE', 'PROJECT', 'USERSKILL', 'SKILL', 'QUALIFICATION', 'TESTIMONIAL'];
+
+const groupedItems = computed(() => {
+  const byType = new Map<string, PresentationItemVisibility[]>();
+  for (const item of props.items) {
+    const type = item.itemType.toUpperCase();
+    const list = byType.get(type) ?? [];
+    list.push(item);
+    byType.set(type, list);
+  }
+  const orderedTypes = [
+    ...CATEGORY_ORDER.filter((type) => byType.has(type)),
+    ...[...byType.keys()].filter((type) => !CATEGORY_ORDER.includes(type)),
+  ];
+  return orderedTypes.map((type) => ({
+    type,
+    label: ITEM_TYPE_LABELS[type] ?? type,
+    items: byType.get(type) ?? [],
+  }));
+});
 
 const displayLabel = (item: PresentationItemVisibility): string => {
   const supplied = item.label?.trim() || item.description?.trim();
@@ -120,5 +151,25 @@ const updateVisibility = (
 
 .table-active {
   background-color: rgba(var(--bs-primary-rgb), 0.08);
+}
+
+.item-group-row > td {
+  background-color: rgba(var(--bs-primary-rgb), 0.14);
+  border-bottom: 1px solid rgba(var(--bs-primary-rgb), 0.25);
+  padding-top: 0.6rem;
+  padding-bottom: 0.4rem;
+}
+
+.item-group-label {
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+}
+
+.item-group-count {
+  color: var(--glass-text-muted, inherit);
+  font-size: 0.8rem;
+  margin-left: 0.35rem;
 }
 </style>

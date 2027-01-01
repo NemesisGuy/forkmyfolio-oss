@@ -13,6 +13,8 @@ import com.forkmyfolio.util.ExperienceOrdering;
 import com.forkmyfolio.model.enums.CoverLetterExportMode;
 import com.forkmyfolio.model.enums.ExportMode;
 import com.forkmyfolio.model.enums.ExportVisibility;
+import com.forkmyfolio.model.enums.ItemVisibility;
+import com.forkmyfolio.model.enums.PresentationFormat;
 import com.forkmyfolio.repository.AdditionalProjectRepository;
 import com.forkmyfolio.repository.ExperienceRepository;
 import com.forkmyfolio.repository.PortfolioProfileRepository;
@@ -94,6 +96,10 @@ public class ExportContentService {
     private final ProjectRepository projectRepository;
     private final QualificationRepository qualificationRepository;
     private final UserSettingRepository userSettingRepository;
+
+    /** §27o: public origin for absolute "see more" links in exports (empty = none). */
+    @org.springframework.beans.factory.annotation.Value("${app.public-base-url:}")
+    private String publicBaseUrl;
 
     /**
      * Builds the export content for the given portfolio owner under the
@@ -226,7 +232,8 @@ public class ExportContentService {
                 // letter by default (PRV-1).
                 profile.getCoverLetterTemplate(),
                 coverLetterMode,
-                additionalProjects);
+                additionalProjects,
+                null, 0);
     }
 
     /**
@@ -268,6 +275,49 @@ public class ExportContentService {
                 projectRepository.findByUserOrderByDisplayOrderAsc(owner),
                 prefs.projects(), "projects", "PROJECT",
                 Project::getUuid, Project::isVisible, context);
+
+        // §27o: BRIEF projects default to the featured shortlist (max 6, in
+        // display order). The per-item Brief matrix still wins: explicit
+        // INCLUDE keeps a non-featured project, explicit EXCLUDE drops a
+        // featured one — the featured flag only supplies the INHERIT default.
+        // Excluded-but-public projects feed the "See more projects (N)" link;
+        // FULL and WEBSITE keep every selected project (no link).
+        String seeMoreProjectsUrl = null;
+        long seeMoreProjectsCount = 0;
+        if (context.format() == PresentationFormat.BRIEF && prefs.projects()) {
+            java.util.Set<java.util.UUID> briefExcludedPublic = new java.util.HashSet<>();
+            List<Project> briefProjects = new java.util.ArrayList<>();
+            for (Project proj : projects) {
+                ItemVisibility configured = context.visibility("PROJECT", proj.getUuid());
+                boolean include;
+                if (configured == ItemVisibility.INCLUDE) {
+                    include = true;
+                } else if (configured == ItemVisibility.EXCLUDE) {
+                    include = false;
+                } else {
+                    include = proj.isFeatured();
+                }
+                if (include) {
+                    briefProjects.add(proj);
+                } else if (proj.isVisible()) {
+                    briefExcludedPublic.add(proj.getUuid());
+                }
+            }
+            if (briefProjects.size() > 6) {
+                for (Project dropped : briefProjects.subList(6, briefProjects.size())) {
+                    if (dropped.isVisible()) {
+                        briefExcludedPublic.add(dropped.getUuid());
+                    }
+                }
+                briefProjects = new java.util.ArrayList<>(briefProjects.subList(0, 6));
+            }
+            projects = briefProjects;
+            String seeMoreBase = publicBaseUrl == null ? "" : publicBaseUrl.trim().replaceAll("/+$", "");
+            if (!briefExcludedPublic.isEmpty() && !seeMoreBase.isEmpty()) {
+                seeMoreProjectsUrl = seeMoreBase + "/" + owner.getSlug() + "/projects";
+                seeMoreProjectsCount = briefExcludedPublic.size();
+            }
+        }
         // K2: visible-only additional projects, gated on the projects
         // section resolved from the presentation context (OWNER-only path).
         List<AdditionalProject> additionalProjects = prefs.projects()
@@ -316,7 +366,7 @@ public class ExportContentService {
                 profile, experiences, qualifications, projects, skills, testimonials,
                 contactEmail, prefs.summary(), prefs.contact(), prefs.mode(),
                 owner.getProfileImageUrl(), profile.getCoverLetterTemplate(), prefs.coverLetterMode(),
-                additionalProjects);
+                additionalProjects, seeMoreProjectsUrl, seeMoreProjectsCount);
     }
 
     /** Applies section toggle AND tri-state item resolution (D1/D2/D3). */

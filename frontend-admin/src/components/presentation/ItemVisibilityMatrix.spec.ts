@@ -83,6 +83,34 @@ describe('ItemVisibilityMatrix.vue (Phase 1)', () => {
     expect(wrapper.text()).not.toContain('abcdef12-3456');
   });
 
+  // §27o: items are grouped by category (Experience, Projects, Skills…)
+  // with a heading row per group, regardless of input order.
+  it('groups items by category with heading rows', () => {
+    const wrapper = mount(ItemVisibilityMatrix, {
+      props: {
+        format: 'BRIEF',
+        items: [
+          { itemType: 'PROJECT', itemUuid: 'uuid-p1', label: 'Proj One', website: 'INHERIT', brief: 'INHERIT', full: 'INHERIT' },
+          { itemType: 'EXPERIENCE', itemUuid: 'uuid-e1', label: 'Role One', website: 'INHERIT', brief: 'INHERIT', full: 'INHERIT' },
+          { itemType: 'PROJECT', itemUuid: 'uuid-p2', label: 'Proj Two', website: 'INHERIT', brief: 'INHERIT', full: 'INHERIT' },
+          { itemType: 'QUALIFICATION', itemUuid: 'uuid-q1', label: 'Degree', website: 'INHERIT', brief: 'INHERIT', full: 'INHERIT' },
+        ],
+      },
+    });
+
+    const groups = wrapper.findAll('.item-group-row');
+    expect(groups).toHaveLength(3);
+    expect(groups.map((g) => g.attributes('data-category'))).toEqual(['EXPERIENCE', 'PROJECT', 'QUALIFICATION']);
+    expect(groups[0].text()).toContain('Experience entry');
+    expect(groups[1].text()).toContain('(2)');
+
+    // Rows still render under their group in input-relative order.
+    const rows = wrapper.findAll('tr[data-item-uuid]');
+    expect(rows.map((r) => r.attributes('data-item-uuid')))
+      .toEqual(['uuid-e1', 'uuid-p1', 'uuid-p2', 'uuid-q1']);
+    expect(wrapper.findAll('select.visibility-select')).toHaveLength(12);
+  });
+
   it('emphasises the column of the active format tab', () => {
     const wrapper = mountMatrix('FULL');
     const activeCells = wrapper.findAll('td.table-active');

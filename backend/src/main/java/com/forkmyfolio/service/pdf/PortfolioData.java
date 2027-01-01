@@ -60,8 +60,22 @@ public record PortfolioData(
         String profileImageUrl,
         String coverLetterTemplate,
         CoverLetterExportMode coverLetterMode,
-        List<AdditionalProject> additionalProjects
+        List<AdditionalProject> additionalProjects,
+        // §27o: Brief-CV "see more" affordance (null/0 = nothing to point at;
+        // never set for FULL or PUBLIC exports).
+        String seeMoreProjectsUrl,
+        long seeMoreProjectsCount
 ) {
+
+    /** §27o: true when a "See more projects (N)" link should render. */
+    public boolean hasSeeMoreProjects() {
+        return seeMoreProjectsUrl != null && !seeMoreProjectsUrl.isBlank() && seeMoreProjectsCount > 0;
+    }
+
+    /** §27o: "See more projects (N)" label with the real excluded count. */
+    public String seeMoreProjectsLabel() {
+        return "See more projects (" + seeMoreProjectsCount + ")";
+    }
 
     /**
      * Phase 0.19: the one gate for rendering a cover letter as part of an
@@ -94,7 +108,7 @@ public record PortfolioData(
             CoverLetterExportMode coverLetterMode) {
         this(profile, experiences, qualifications, projects, skills, testimonials,
                 contactEmail, includeSummary, includeContact, exportMode, profileImageUrl,
-                coverLetterTemplate, coverLetterMode, List.of());
+                coverLetterTemplate, coverLetterMode, List.of(), null, 0);
     }
 
     /**

@@ -721,6 +721,89 @@ class PdfGenerationServiceTest {
                 }
         }
 
+        /**
+         * §27o: Brief-CV "see more" must render in EVERY selectable template
+         * (a link that only appears in one template is a bug waiting for the
+         * next template switch), with the absolute URL as a real anchor.
+         * BusinessCard excluded: fixed card layout renders no CV sections.
+         */
+        @Test
+        void briefSeeMore_rendersInEveryTemplateWithAbsoluteAnchor() throws Exception {
+                PortfolioProfile profile = new PortfolioProfile();
+                profile.setUser(testUser);
+                profile.setHeadline("See More Headline");
+                profile.setSummary("See-more summary.");
+                profile.setPublicEmail("seemore@example.com");
+
+                Project proj = new Project();
+                proj.setUser(testUser);
+                proj.setTitle("BR27O Render Featured");
+                proj.setDescription("Featured render project.");
+                proj.setVisible(true);
+                proj.setDisplayOrder(1);
+                proj.setFeatured(true);
+                proj.setSkills(new HashSet<>());
+                proj.setKeyFeatures(new ArrayList<>());
+
+                PortfolioData data = new PortfolioData(profile,
+                                new ArrayList<>(), new ArrayList<>(),
+                                new ArrayList<>(List.of(proj)), new ArrayList<>(),
+                                new ArrayList<>(), "seemore@example.com",
+                                true, true, com.forkmyfolio.model.enums.ExportMode.BRIEF, null,
+                                "", com.forkmyfolio.model.enums.CoverLetterExportMode.OFF,
+                                List.of(), "https://brief.example.test/test-user/projects", 24);
+
+                when(userService.findBySlugWithAllPortfolioData(anyString())).thenReturn(Optional.of(testUser));
+                stubExportData(data);
+
+                for (String templateName : new String[] { "modern", "classic", "elegance", "metro-dark",
+                                "metro-light", "executive", "modern-minimal", "technical" }) {
+                        testUser.setUserSettings(new HashSet<>());
+                        testUser.getUserSettings().add(new UserSetting(testUser, "portfolio.pdf.template", templateName));
+
+                        PdfGenerationService.PdfFile pdfFile = pdfGenerationService.generatePortfolioPdf(
+                                        testUser, templateName, ExportVisibility.PUBLIC);
+                        assertNotNull(pdfFile, "PDF for template " + templateName);
+
+                        String text = extractAllPagesText(pdfFile);
+                        assertTrue(text.contains("See more projects (24)"),
+                                        templateName + " must render the Brief see-more label");
+                        assertTrue(pdfLinkUris(pdfFile).contains("https://brief.example.test/test-user/projects"),
+                                        templateName + " must anchor the see-more link to the absolute public URL");
+                }
+        }
+
+        /** Extracts link-annotation URIs from a generated PDF (test helper). */
+        private java.util.List<String> pdfLinkUris(PdfGenerationService.PdfFile pdfFile) throws Exception {
+                java.util.List<String> uris = new java.util.ArrayList<>();
+                var reader = new org.openpdf.text.pdf.PdfReader(pdfFile.content());
+                try {
+                        for (int page = 1; page <= reader.getNumberOfPages(); page++) {
+                                var annots = reader.getPageN(page)
+                                                .getAsArray(org.openpdf.text.pdf.PdfName.ANNOTS);
+                                if (annots == null) {
+                                        continue;
+                                }
+                                for (int i = 0; i < annots.size(); i++) {
+                                        var annot = annots.getAsDict(i);
+                                        if (annot == null) {
+                                                continue;
+                                        }
+                                        var action = annot.getAsDict(org.openpdf.text.pdf.PdfName.A);
+                                        if (action != null) {
+                                                var uri = action.getAsString(org.openpdf.text.pdf.PdfName.URI);
+                                                if (uri != null) {
+                                                        uris.add(uri.toString());
+                                                }
+                                        }
+                                }
+                        }
+                } finally {
+                        reader.close();
+                }
+                return uris;
+        }
+
         /** Extracts the text of every page from a generated PDF (test helper). */
         private String extractAllPagesText(PdfGenerationService.PdfFile pdfFile) throws Exception {
                 var reader = new org.openpdf.text.pdf.PdfReader(pdfFile.content());

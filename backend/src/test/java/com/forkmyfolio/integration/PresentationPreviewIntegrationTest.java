@@ -9,7 +9,10 @@ import com.forkmyfolio.model.User;
 import com.forkmyfolio.model.UserSetting;
 import com.forkmyfolio.repository.ExperienceRepository;
 import com.forkmyfolio.repository.TestimonialRepository;
+import com.forkmyfolio.repository.ProjectRepository;
 import com.forkmyfolio.repository.UserSettingRepository;
+import com.forkmyfolio.model.Project;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +39,8 @@ public class PresentationPreviewIntegrationTest extends AbstractMySqlIntegration
     @Autowired private ExperienceRepository experienceRepository;
     @Autowired private TestimonialRepository testimonialRepository;
     @Autowired private UserSettingRepository userSettingRepository;
+    @Autowired private ProjectRepository projectRepository;
+    @Autowired private org.springframework.context.ApplicationContext applicationContext;
 
     private String slug;
     private String jwt;
@@ -154,6 +159,94 @@ public class PresentationPreviewIntegrationTest extends AbstractMySqlIntegration
         assertThat(result.getResponse().getContentAsByteArray()).startsWith("%PDF".getBytes());
     }
 
+
+    // §27o: Brief preview defaults to featured-only (max 6) + see-more link;
+    // Full preview still carries every selected project.
+    @Test
+    void briefPreview_featuredShortlistWithSeeMore_fullPreviewUnchanged() throws Exception {
+        seedBriefProjects(8, 4);
+        ReflectionTestUtils.setField(
+                applicationContext.getBean(com.forkmyfolio.service.impl.ExportContentService.class),
+                "publicBaseUrl", "https://brief.example.test");
+
+        String briefText = pdfText(preview("/api/v1/me/presentation/preview/brief"));
+        String fullText = pdfText(preview("/api/v1/me/presentation/preview/full"));
+
+        // Brief: first six featured in display order, no plain projects.
+        for (int i = 1; i <= 6; i++) {
+            assertThat(briefText).contains("BR27O Featured " + i);
+        }
+        assertThat(briefText).doesNotContain("BR27O Featured 7");
+        assertThat(briefText).doesNotContain("BR27O Plain");
+        // See-more line with the real excluded-public count:
+        // 2 featured dropped by the cap + 4 non-featured = 6.
+        assertThat(briefText).contains("See more projects (6)");
+        assertThat(pdfLinkUris(preview("/api/v1/me/presentation/preview/brief")))
+                .contains("https://brief.example.test/" + slug + "/projects");
+
+        // Full unchanged: every featured + plain project renders, no see-more.
+        for (int i = 1; i <= 8; i++) {
+            assertThat(fullText).contains("BR27O Featured " + i);
+        }
+        for (int i = 1; i <= 4; i++) {
+            assertThat(fullText).contains("BR27O Plain " + i);
+        }
+        assertThat(fullText).doesNotContain("See more projects");
+    }
+
+    @Test
+    void briefPreview_zeroFeaturedOmitsProjectsSectionAndLink() throws Exception {
+        seedBriefProjects(0, 3);
+        ReflectionTestUtils.setField(
+                applicationContext.getBean(com.forkmyfolio.service.impl.ExportContentService.class),
+                "publicBaseUrl", "https://brief.example.test");
+
+        String briefText = pdfText(preview("/api/v1/me/presentation/preview/brief"));
+        assertThat(briefText).doesNotContain("BR27O Plain");
+        assertThat(briefText).doesNotContain("See more projects");
+    }
+
+    @Test
+    void briefPreview_allFeaturedIncludedHasNoSeeMoreLink() throws Exception {
+        seedBriefProjects(2, 0);
+        ReflectionTestUtils.setField(
+                applicationContext.getBean(com.forkmyfolio.service.impl.ExportContentService.class),
+                "publicBaseUrl", "https://brief.example.test");
+
+        String briefText = pdfText(preview("/api/v1/me/presentation/preview/brief"));
+        assertThat(briefText).contains("BR27O Featured 1");
+        assertThat(briefText).contains("BR27O Featured 2");
+        assertThat(briefText).doesNotContain("See more projects");
+    }
+
+    /** Seeds N featured + M plain visible projects for the brief owner. */
+    private void seedBriefProjects(int featuredCount, int plainCount) {
+        com.forkmyfolio.repository.UserRepository userRepository =
+                applicationContext.getBean(com.forkmyfolio.repository.UserRepository.class);
+        com.forkmyfolio.model.User owner = userRepository.findBySlug(slug)
+                .orElseThrow(() -> new IllegalStateException("owner not found"));
+        for (int i = 1; i <= featuredCount; i++) {
+            Project proj = new Project();
+            proj.setUser(owner);
+            proj.setTitle("BR27O Featured " + i);
+            proj.setDescription("Featured project " + i);
+            proj.setVisible(true);
+            proj.setDisplayOrder(i);
+            proj.setFeatured(true);
+            projectRepository.save(proj);
+        }
+        for (int i = 1; i <= plainCount; i++) {
+            Project proj = new Project();
+            proj.setUser(owner);
+            proj.setTitle("BR27O Plain " + i);
+            proj.setDescription("Plain project " + i);
+            proj.setVisible(true);
+            proj.setDisplayOrder(20 + i);
+            proj.setFeatured(false);
+            projectRepository.save(proj);
+        }
+    }
+
     private JsonNode savedConfig() throws Exception {
         MvcResult result = mockMvc.perform(get("/api/v1/me/presentation")
                         .header("Authorization", "Bearer " + jwt))
@@ -177,6 +270,36 @@ public class PresentationPreviewIntegrationTest extends AbstractMySqlIntegration
                 .andExpect(status().isOk())
                 .andReturn();
         return result.getResponse().getContentAsByteArray();
+    }
+
+    /** Extracts link-annotation URIs — visible-text extraction cannot see anchors. */
+    private static java.util.List<String> pdfLinkUris(byte[] pdf) throws Exception {
+        java.util.List<String> uris = new java.util.ArrayList<>();
+        var reader = new org.openpdf.text.pdf.PdfReader(pdf);
+        try {
+            for (int page = 1; page <= reader.getNumberOfPages(); page++) {
+                var annots = reader.getPageN(page).getAsArray(org.openpdf.text.pdf.PdfName.ANNOTS);
+                if (annots == null) {
+                    continue;
+                }
+                for (int i = 0; i < annots.size(); i++) {
+                    var annot = annots.getAsDict(i);
+                    if (annot == null) {
+                        continue;
+                    }
+                    var action = annot.getAsDict(org.openpdf.text.pdf.PdfName.A);
+                    if (action != null) {
+                        var uri = action.getAsString(org.openpdf.text.pdf.PdfName.URI);
+                        if (uri != null) {
+                            uris.add(uri.toString());
+                        }
+                    }
+                }
+            }
+        } finally {
+            reader.close();
+        }
+        return uris;
     }
 
     private static String pdfText(byte[] pdf) {

@@ -87,6 +87,32 @@ class CoverLetterExportTest {
                 text, mode);
     }
 
+    // §27o: Brief-CV see-more link renders in Markdown too (every renderer).
+    @Test
+    void markdown_containsSeeMoreProjectsLink_whenBriefSeeMorePresent() {
+        PortfolioProfile profile = new PortfolioProfile();
+        profile.setUser(testUser);
+        profile.setHeadline("Software Engineer");
+        profile.setSummary("Experienced developer.");
+        com.forkmyfolio.model.Project proj = new com.forkmyfolio.model.Project();
+        proj.setTitle("Featured Markdown Project");
+        proj.setDescription("A featured project for the markdown see-more pin.");
+        proj.setVisible(true);
+        proj.setFeatured(true);
+        proj.setSkills(new java.util.HashSet<>());
+        proj.setKeyFeatures(new java.util.ArrayList<>());
+        PortfolioData data = new PortfolioData(profile,
+                java.util.List.of(), java.util.List.of(), java.util.List.of(proj), java.util.List.of(),
+                java.util.List.of(), "owner@example.com",
+                true, true, ExportMode.BRIEF, null,
+                "", CoverLetterExportMode.OFF, java.util.List.of(),
+                "https://brief.example.test/test-user/projects", 24);
+
+        String md = markdownFor(data);
+        assertThat(md).contains("Featured Markdown Project");
+        assertThat(md).contains("- **[See more projects (24)](https://brief.example.test/test-user/projects)**");
+    }
+
     private String markdownFor(PortfolioData data) {
         when(exportContentService.buildExportData(any(User.class), any(ExportVisibility.class)))
                 .thenReturn(data);

@@ -300,6 +300,19 @@ public class ModernTemplate implements PortfolioPdfTemplate {
         addSectionWithItemsToCell(cell, "Projects", data.projects(), ctx, firstSection,
                 (target, proj) -> populateProjectCell(target, proj, ctx, brief));
 
+        // §27o: Brief-CV "see more" link (own splittable cell, no heading).
+        if (data.hasSeeMoreProjects()) {
+            PdfPCell seeMoreCell = newItemCell();
+            Chunk link = new Chunk(data.seeMoreProjectsLabel(),
+                    new Font(ctx.bodyFont, 10, Font.NORMAL, ACCENT_COLOR));
+            link.setAnchor(data.seeMoreProjectsUrl());
+            link.setUnderline(1f, -2);
+            Paragraph seeMore = new Paragraph(link);
+            seeMore.setLeading(0, 1.4f);
+            seeMoreCell.addElement(seeMore);
+            addSectionItemToCell(cell, seeMoreCell);
+        }
+
         // K2 (§26b): compact Additional Projects block after Projects,
         // reusing the section/item helpers. Never renders when empty.
         if (data.additionalProjects() != null && !data.additionalProjects().isEmpty()) {

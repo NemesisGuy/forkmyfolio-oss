@@ -129,7 +129,7 @@ public class MetroDarkTemplate implements PortfolioPdfTemplate {
             createSection(document, "Profile", data.profile().getSummary());
         }
         createExperienceSection(document, data.experiences());
-        createProjectsSection(document, data.projects());
+        createProjectsSection(document, data);
         createSkillsSection(document, data.skills());
         createQualificationsSection(document, data.qualifications());
     }
@@ -259,8 +259,9 @@ public class MetroDarkTemplate implements PortfolioPdfTemplate {
         }
     }
 
-    private void createProjectsSection(Document doc, List<Project> projects) throws DocumentException {
-        if (projects.isEmpty()) return;
+    private void createProjectsSection(Document doc, PortfolioData data) throws DocumentException {
+        List<Project> projects = data.projects();
+        if (projects.isEmpty() && !data.hasSeeMoreProjects()) return;
         createSectionHeader(doc, "Projects");
         for (Project proj : projects) {
             // Determine the primary URL for the project link
@@ -315,6 +316,18 @@ public class MetroDarkTemplate implements PortfolioPdfTemplate {
                 gap.setSpacingAfter(10); // gap before next entry
                 doc.add(gap);
             }
+        }
+        // §27o: Brief-CV "see more" link.
+        if (data.hasSeeMoreProjects()) {
+            Chunk link = new Chunk(data.seeMoreProjectsLabel(),
+                    new Font(bodyFont, 10, Font.NORMAL, ACCENT_COLOR));
+            link.setAnchor(data.seeMoreProjectsUrl());
+            link.setUnderline(1f, -2);
+            Paragraph seeMore = new Paragraph(link);
+            seeMore.setIndentationLeft(15);
+            seeMore.setSpacingBefore(6);
+            seeMore.setLeading(0, 1.2f);
+            doc.add(seeMore);
         }
     }
 

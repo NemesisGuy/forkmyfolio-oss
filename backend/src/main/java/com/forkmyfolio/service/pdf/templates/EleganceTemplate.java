@@ -430,6 +430,19 @@ public class EleganceTemplate implements PortfolioPdfTemplate {
             }
         }
 
+        // §27o: Brief-CV "see more" link.
+        if (data.hasSeeMoreProjects()) {
+            Chunk link = new Chunk(data.seeMoreProjectsLabel(),
+                    new Font(bodyFont, 10, Font.NORMAL, ACCENT_COLOR));
+            link.setAnchor(data.seeMoreProjectsUrl());
+            link.setUnderline(1f, -2);
+            Paragraph seeMore = new Paragraph(link);
+            seeMore.setIndentationLeft(10);
+            seeMore.setSpacingBefore(8);
+            seeMore.setLeading(0, 1.2f);
+            doc.add(seeMore);
+        }
+
         // K2 (§26b): compact additional-projects bullets (visible URLs as text).
         if (!additional.isEmpty()) {
             Paragraph additionalHeading = new Paragraph("Additional Projects",

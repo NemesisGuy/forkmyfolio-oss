@@ -12,6 +12,7 @@ import com.forkmyfolio.model.User;
 import com.forkmyfolio.model.enums.ExportMode;
 import com.forkmyfolio.service.impl.PdfGenerationService;
 import com.forkmyfolio.service.pdf.PortfolioData;
+import org.openpdf.text.Chunk;
 import org.openpdf.text.Document;
 import org.openpdf.text.DocumentException;
 import org.openpdf.text.Element;
@@ -217,6 +218,18 @@ public class ClassicTemplate implements PortfolioPdfTemplate {
                     document.add(bullet);
                 }
             }
+        }
+
+        // §27o: Brief-CV "see more" link (§27m parity: every template).
+        if (data.hasSeeMoreProjects()) {
+            Chunk link = new Chunk(data.seeMoreProjectsLabel(), new Font(bodyFont, 10, Font.NORMAL, BLACK));
+            link.setAnchor(data.seeMoreProjectsUrl());
+            link.setUnderline(1f, -2);
+            Paragraph seeMore = new Paragraph(link);
+            seeMore.setIndentationLeft(15);
+            seeMore.setSpacingBefore(6);
+            seeMore.setLeading(0, 1.4f);
+            document.add(seeMore);
         }
 
         // 4.1 Skills (Phase 7.4 §8 parity: Markdown always had this section;

@@ -499,6 +499,19 @@ public final class TemplateSupport {
         }
         // K2 (§26b): compact additional-projects list inside Projects.
         renderAdditionalProjects(doc, theme, data);
+        // §27o: Brief-CV "see more" link (absolute URL, real count) — only
+        // present when the selection engine excluded public projects.
+        if (data.hasSeeMoreProjects()) {
+            Chunk link = new Chunk(data.seeMoreProjectsLabel(),
+                    font(theme.bodyFont(), 10, theme.accentColor()));
+            link.setAnchor(data.seeMoreProjectsUrl());
+            link.setUnderline(1f, -2);
+            Paragraph seeMore = new Paragraph(link);
+            seeMore.setIndentationLeft(12);
+            seeMore.setSpacingBefore(6);
+            seeMore.setLeading(0, theme.bodyLeading());
+            doc.add(seeMore);
+        }
     }
 
     /**
