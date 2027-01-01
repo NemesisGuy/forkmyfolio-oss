@@ -84,8 +84,8 @@ steps:
     commands:
       - echo "Building backend..."
       - echo $${DOCKER_PASSWORD} | docker login -u $${DOCKER_USERNAME} --password-stdin
-      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_BRANCH}" = "staging" ]; then TAG=staging; fi; docker build --no-cache -t nemesisguy/forkmyfolio-backend-oss:$$TAG backend'
-      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_BRANCH}" = "staging" ]; then TAG=staging; fi; docker push nemesisguy/forkmyfolio-backend-oss:$$TAG'
+      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_COMMIT_BRANCH}" = "staging" ] || [ "$${CI_BRANCH}" = "staging" ] || [ "$${CI_COMMIT_REF}" = "refs/heads/staging" ]; then TAG=staging; fi; echo "Resolved TAG=$TAG"; docker build --no-cache -t nemesisguy/forkmyfolio-backend-oss:$$TAG backend'
+      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_COMMIT_BRANCH}" = "staging" ] || [ "$${CI_BRANCH}" = "staging" ] || [ "$${CI_COMMIT_REF}" = "refs/heads/staging" ]; then TAG=staging; fi; echo "Resolved TAG=$TAG"; docker push nemesisguy/forkmyfolio-backend-oss:$$TAG'
     environment:
       DOCKER_USERNAME:
         from_secret: DOCKER_USERNAME
@@ -102,8 +102,8 @@ steps:
     commands:
       - echo "Building admin frontend..."
       - echo $${DOCKER_PASSWORD} | docker login -u $${DOCKER_USERNAME} --password-stdin
-      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_BRANCH}" = "staging" ]; then TAG=staging; fi; docker build --no-cache -t nemesisguy/forkmyfolio-frontend-oss:$$TAG frontend-admin'
-      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_BRANCH}" = "staging" ]; then TAG=staging; fi; docker push nemesisguy/forkmyfolio-frontend-oss:$$TAG'
+      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_COMMIT_BRANCH}" = "staging" ] || [ "$${CI_BRANCH}" = "staging" ] || [ "$${CI_COMMIT_REF}" = "refs/heads/staging" ]; then TAG=staging; fi; echo "Resolved TAG=$TAG"; docker build --no-cache -t nemesisguy/forkmyfolio-frontend-oss:$$TAG frontend-admin'
+      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_COMMIT_BRANCH}" = "staging" ] || [ "$${CI_BRANCH}" = "staging" ] || [ "$${CI_COMMIT_REF}" = "refs/heads/staging" ]; then TAG=staging; fi; echo "Resolved TAG=$TAG"; docker push nemesisguy/forkmyfolio-frontend-oss:$$TAG'
     environment:
       DOCKER_USERNAME:
         from_secret: DOCKER_USERNAME
@@ -120,8 +120,8 @@ steps:
     commands:
       - echo "Building public frontend (Nuxt)..."
       - echo $${DOCKER_PASSWORD} | docker login -u $${DOCKER_USERNAME} --password-stdin
-      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_BRANCH}" = "staging" ]; then TAG=staging; fi; docker build --no-cache -t nemesisguy/forkmyfolio-nuxt-oss:$$TAG frontend-public'
-      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_BRANCH}" = "staging" ]; then TAG=staging; fi; docker push nemesisguy/forkmyfolio-nuxt-oss:$$TAG'
+      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_COMMIT_BRANCH}" = "staging" ] || [ "$${CI_BRANCH}" = "staging" ] || [ "$${CI_COMMIT_REF}" = "refs/heads/staging" ]; then TAG=staging; fi; echo "Resolved TAG=$TAG"; docker build --no-cache -t nemesisguy/forkmyfolio-nuxt-oss:$$TAG frontend-public'
+      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_COMMIT_BRANCH}" = "staging" ] || [ "$${CI_BRANCH}" = "staging" ] || [ "$${CI_COMMIT_REF}" = "refs/heads/staging" ]; then TAG=staging; fi; echo "Resolved TAG=$TAG"; docker push nemesisguy/forkmyfolio-nuxt-oss:$$TAG'
     environment:
       DOCKER_USERNAME:
         from_secret: DOCKER_USERNAME
@@ -137,8 +137,8 @@ steps:
     commands:
       - echo "Building edge proxy..."
       - echo $${DOCKER_PASSWORD} | docker login -u $${DOCKER_USERNAME} --password-stdin
-      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_BRANCH}" = "staging" ]; then TAG=staging; fi; docker build --no-cache -t nemesisguy/forkmyfolio-proxy-oss:$$TAG deploy/proxy'
-      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_BRANCH}" = "staging" ]; then TAG=staging; fi; docker push nemesisguy/forkmyfolio-proxy-oss:$$TAG'
+      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_COMMIT_BRANCH}" = "staging" ] || [ "$${CI_BRANCH}" = "staging" ] || [ "$${CI_COMMIT_REF}" = "refs/heads/staging" ]; then TAG=staging; fi; echo "Resolved TAG=$TAG"; docker build --no-cache -t nemesisguy/forkmyfolio-proxy-oss:$$TAG deploy/proxy'
+      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_COMMIT_BRANCH}" = "staging" ] || [ "$${CI_BRANCH}" = "staging" ] || [ "$${CI_COMMIT_REF}" = "refs/heads/staging" ]; then TAG=staging; fi; echo "Resolved TAG=$TAG"; docker push nemesisguy/forkmyfolio-proxy-oss:$$TAG'
     environment:
       DOCKER_USERNAME:
         from_secret: DOCKER_USERNAME
