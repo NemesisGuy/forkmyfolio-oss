@@ -61,9 +61,7 @@ steps:
       - npm-cache:/root/.npm
     commands:
       - echo "Running admin frontend unit tests + lint..."
-      - cd frontend-admin && npm ci --no-audit --no-fund
-      - cd frontend-admin && npx vitest run
-      - cd frontend-admin && npx eslint .
+      - cd frontend-admin && npm ci --no-audit --no-fund && npx vitest run && npx eslint .
     when:
       event: [push, tag, manual]
 
@@ -76,8 +74,7 @@ steps:
       - npm-cache:/root/.npm
     commands:
       - echo "Running public frontend unit tests..."
-      - cd frontend-public && npm ci --no-audit --no-fund
-      - cd frontend-public && npx vitest run
+      - cd frontend-public && npm ci --no-audit --no-fund && npx vitest run
     when:
       event: [push, tag, manual]
 
