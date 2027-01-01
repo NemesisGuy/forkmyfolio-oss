@@ -82,7 +82,7 @@ steps:
       event: [push, tag, manual]
 
   build-backend:
-    depends_on: [test-backend]
+    depends_on: [test-backend, test-frontend-admin, test-frontend-public]
     image: docker:27
     commands:
       - echo "Building backend..."
@@ -100,7 +100,7 @@ steps:
       event: [push, tag, manual]
 
   build-frontend:
-    depends_on: [test-frontend-admin]
+    depends_on: [test-backend, test-frontend-admin, test-frontend-public]
     image: docker:27
     commands:
       - echo "Building admin frontend..."
@@ -118,7 +118,7 @@ steps:
       event: [push, tag, manual]
 
   build-nuxt:
-    depends_on: [test-frontend-public]
+    depends_on: [test-backend, test-frontend-admin, test-frontend-public]
     image: docker:27
     commands:
       - echo "Building public frontend (Nuxt)..."
