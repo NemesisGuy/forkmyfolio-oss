@@ -40,14 +40,12 @@ steps:
     image: maven:3.9-eclipse-temurin-21
     commands:
       - echo "Running backend tests..."
-      - cd backend && ./mvnw -B test
+      - cd backend && ./mvnw -B test -DargLine="-Xmx2560m @{argLine}"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - m2-cache:/root/.m2/repository
     environment:
       TESTCONTAINERS_RYUK_DISABLED: "true"
-      JAVA_TOOL_OPTIONS: "-Xmx2048m"
-      MAVEN_OPTS: "-Xmx512m"
     when:
       event: [push, tag, manual]
 
