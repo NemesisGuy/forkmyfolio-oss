@@ -1,0 +1,315 @@
+# =============================================================================
+# ForkMyFolio V3 OSS — Portainer staging stack (image-based deployment)
+# =============================================================================
+# Committed fallback shape for the CI deploy-staging step (see .woodpecker.yml); the live Portainer stack file is primary and all secrets stay in Portainer env.
+#
+# v1.4.5/v1.4.6: stateless DTO caching in shared Redis (owner-read performance).
+# v1.4.4: configurable rate limits + multi-format profile/CV Phase 1.
+# v1.4.3: account edit (PUT /me) 500 fix (stale cache key).
+# v1.4.2: admin email change honoured on user PUT (was silently ignored); immutable-role merge guard; compact row buttons.
+# v1.4.1: 'Use a different account' SSO option (prompt=login); guest kick fix.
+# v1.4.0: admin Users page Restore + Hard Delete; sticky logout fix.
+# v1.3.4: SSO callback fails safe on unauthorized redirect (no more 500).
+# v1.3.3: callback 500 fixes (mutable roles + redirect-host fallback).
+# v1.3.2: backend only — SSO email links onto existing accounts (password + SSO both work).
+# v1.3.1 KEYCLOAK-READY: SSO label vendor-neutral ('Sign in with SSO');
+#   button only on /login and /register; Nuxt navbar link removed.
+# v1.3.0 KEYCLOAK-READY (updated 2026-11-26):
+#   - all four images on :v1.4.6 (proxy is NEW in v1.3.0 — it carries /oauth2/);
+#   - backend Keycloak env references (values supplied in Portainer, no literals);
+#   - FORWARD_HEADERS_STRATEGY=none REPLACES the old
+#     SERVER_FORWARD_HEADERS_STRATEGY=framework (that key no longer matches the
+#     v1.2.11+ property and would re-enable X-Forwarded-For bucket spoofing);
+#   - SPA + Nuxt social-login flags added; NUXT_PUBLIC_INDEXABLE unquoted.
+#
+# Deploy via Portainer -> Stacks -> Add stack (name it `forkmyfolio-staging` to
+# reuse the existing MySQL data volume - see VOLUMES note below).
+#
+# REQUIRED ENVIRONMENT VARIABLES (Portainer -> Stacks -> Advanced Mode / env):
+#   DB_PASSWORD <REQ>   root password. MUST BE THE SAME VALUE as before:
+#                       an existing MySQL volume has the old password baked in.
+#   JWT_SECRET_KEY <REQ> token signing secret. Keep the SAME value so existing
+#                       sessions/refresh tokens stay valid.
+#   DEFAULT_ADMIN_PASSWORD <REQ>  the admin bootstrap password.
+#   ANALYTICS_ENCRYPTION_KEY <REQ> AES-256-GCM key for analytics credentials.
+#                       MUST BE THE SAME VALUE that encrypted any existing
+#                       stored Umami credential - rotating makes them
+#                       undecryptable ("Ghost Dance" phase 8.5).
+#   KEYCLOAK_CLIENT_ID / KEYCLOAK_CLIENT_SECRET / KEYCLOAK_ISSUER_URI <REQ for OIDC>
+#   APP_OAUTH2_KEYCLOAK_REDIRECT_URI / APP_OAUTH2_AUTHORIZEDREDIRECTURIS <REQ>
+#   OPTIONAL (have defaults):
+#   ADMIN_EMAIL          (default admin@forkmyfolio.com)
+#   APP_CORS_ALLOWED_ORIGINS (default https://forkmyfolio-staging.nemesisnet.co.za)
+#   PROXY_PORT           (default 8189)
+#
+# VOLUMES: MySQL data volume is forkmyfolio_mysql_data_staging. Naming the
+# Portainer stack `forkmyfolio-staging` resolves it to
+#   forkmyfolio-staging_forkmyfolio_mysql_data_staging
+# - the SAME volume the previous stack used -> existing data is preserved.
+# A differently-named stack creates a fresh volume (fresh database).
+# =============================================================================
+
+services:
+
+  # ── Reverse proxy (the single application entry point) ────────────────────
+  # Phase 0.21 capacity note: every proxied request holds TWO file descriptors
+  # (client + upstream). Without an explicit nofile ceiling the container
+  # inherited a low daemon default; under the k6 capacity run nginx hit
+  # "accept4() failed (24: No file descriptors available)" and served instant
+  # 500s platform-wide. The image-side tuning (worker_connections 8192 etc.)
+  # is in the v1.2.1 nginx.conf; THIS ulimit block is the compose-side twin
+  # and must stay >= 2 × expected concurrent connections.
+  proxy:
+    image: nemesisguy/forkmyfolio-proxy-oss:v1.4.8.19
+    restart: unless-stopped
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
+    ports:
+      - "${PROXY_PORT:-8189}:80"
+    networks:
+      - forkmyfolio-edge
+      - forkmyfolio-internal
+    depends_on:
+      frontend:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+      nuxt:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    # NOTE: NO mem_limit / cpus here on purpose. A capped gateway collapsed
+    # throughput from 220 req/s to ~46 req/s on this rack. Leave unlimited.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ── Spring Boot backend (internal only) ───────────────────────────────────
+  app:
+    image: nemesisguy/forkmyfolio-backend-oss:v1.4.8.19
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - forkmyfolio-internal
+    environment:
+      # Runtime configuration (non-secret, validated values)
+      - SPRING_PROFILES_ACTIVE=prod
+      - SPRING_DATASOURCE_URL=jdbc:mysql://db:3306/forkmyfolio_db-staging?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      - DB_USERNAME=root
+      - SERVER_PORT=8080
+      - JWT_EXPIRATION_MS=604800000
+      - JWT_REFRESH_EXPIRATION_MS=1209600000
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
+      - APP_SECURITY_COOKIE_DOMAIN=
+      - APP_COOKIE_SECURE=true
+      - APP_COOKIE_SAMESITE=Lax
+      # v1.2.11+: the property is ${FORWARD_HEADERS_STRATEGY:none}. The old
+      # SERVER_FORWARD_HEADERS_STRATEGY=framework key does NOT match it and
+      # overrides it via env relaxed binding, re-enabling XFF spoofing.
+      - FORWARD_HEADERS_STRATEGY=none
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - SPRING_CACHE_TYPE=redis
+      # Single JAVA_TOOL_OPTIONS (duplicates override each other); timezone merged in
+      - JAVA_TOOL_OPTIONS=-Duser.timezone=Africa/Johannesburg -Xms256m -XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError
+      - LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY=INFO
+      - LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB_CORS=INFO
+      - LOGGING_LEVEL_COM_FORKMYFOLIO=INFO
+      # Phase 0.21 capacity tunables: the backend reads these env vars
+      # (defaults overridable here without a rebuild). pids_limit 512 above
+      # is the hard safety net for threads; with the Phase 0.21 pooled
+      # @Async executor (max 8 threads) it never engages.
+      # - FMF_ASYNC_CORE_SIZE=2          # visitor-stats async pool, core threads
+      # - FMF_ASYNC_MAX_SIZE=8           # pool max
+      # - FMF_ASYNC_QUEUE_CAPACITY=200   # beyond this, stats increments are logged+dropped
+      # - SERVER_TOMCAT_MAX_THREADS=200  # request worker threads
+      # - SERVER_TOMCAT_ACCEPT_COUNT=100 # parked connections beyond max-connections
+      # Deployment-specific (set in Portainer; CORS origins are NOT secrets)
+      - APP_CORS_ALLOWED_ORIGINS=${APP_CORS_ALLOWED_ORIGINS:-https://forkmyfolio-staging.nemesisnet.co.za}
+      # v1.4.4 RATE-LIMIT TEST ONLY: public portfolio bucket 1000 -> 5000/min
+      - APP_RATELIMIT_GUESTGENERALCAPACITY=5000
+      - APP_RATELIMIT_GUESTGENERALREFILL=5000
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-admin@forkmyfolio.com}
+      # Secrets — REQUIRED, no defaults (fail fast at deploy time)
+      - DB_PASSWORD=${DB_PASSWORD:?DB_PASSWORD is required}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
+      - DEFAULT_ADMIN_PASSWORD=${DEFAULT_ADMIN_PASSWORD:?DEFAULT_ADMIN_PASSWORD is required}
+      - ADMIN_PASSWORD=${DEFAULT_ADMIN_PASSWORD:?DEFAULT_ADMIN_PASSWORD is required}
+      - APP_ADMIN_EMAIL=${ADMIN_EMAIL:-admin@forkmyfolio.com}
+      - APP_ADMIN_PASSWORD=${DEFAULT_ADMIN_PASSWORD:?DEFAULT_ADMIN_PASSWORD is required}
+      # Phase 8.5: AES-256-GCM key encrypting analytics credentials at rest.
+      # REQUIRED. Must be THE SAME VALUE that encrypted any existing stored
+      # Umami credential — rotating it makes stored credentials undecryptable.
+      - ANALYTICS_ENCRYPTION_KEY=${ANALYTICS_ENCRYPTION_KEY:?ANALYTICS_ENCRYPTION_KEY is required}
+      # v1.3.0 Keycloak / OIDC — values supplied via Portainer env (no literals here)
+      - KEYCLOAK_CLIENT_ID=${KEYCLOAK_CLIENT_ID:?set KEYCLOAK_CLIENT_ID in Portainer}
+      - KEYCLOAK_CLIENT_SECRET=${KEYCLOAK_CLIENT_SECRET:?set KEYCLOAK_CLIENT_SECRET in Portainer}
+      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_ISSUER_URI:?set KEYCLOAK_ISSUER_URI in Portainer}
+      - APP_OAUTH2_KEYCLOAK_REDIRECT_URI=${APP_OAUTH2_KEYCLOAK_REDIRECT_URI:?set callback URI in Portainer}
+      - APP_OAUTH2_AUTHORIZEDREDIRECTURIS=${APP_OAUTH2_AUTHORIZEDREDIRECTURIS:?set SPA redirect allowlist in Portainer}
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    mem_limit: 2g
+    mem_reservation: 256m
+    cpus: 4.0
+    pids_limit: 2048
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ── Vue SPA / CMS (edge only; static; runtime API URL via config.js) ──────
+  frontend:
+    image: nemesisguy/forkmyfolio-frontend-oss:v1.4.8.19
+    restart: unless-stopped
+    networks:
+      - forkmyfolio-edge
+    environment:
+      # Same-origin API base (Mode A same-host). The container entrypoint seds
+      # this into config.js at start — runtime config, no rebuild needed.
+      - VITE_API_BASE_URL=/api/v1
+      # v1.3.0: non-secret runtime flags injected into config.js by entrypoint.sh.
+      - VITE_SOCIAL_LOGIN_ENABLED=true
+      - VITE_SOCIAL_PROVIDERS=keycloak
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    mem_limit: 128m
+    mem_reservation: 32m
+    cpus: 0.25
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ── Nuxt SSR public frontend (edge + internal for SSR API calls) ──────────
+  nuxt:
+    image: nemesisguy/forkmyfolio-nuxt-oss:v1.4.8.19
+    restart: unless-stopped
+    networks:
+      - forkmyfolio-edge
+      - forkmyfolio-internal
+    environment:
+      - NUXT_PUBLIC_API_BASE_URL=/api/v1
+      - NUXT_API_BASE_URL=http://app:8080/api/v1
+      - NODE_ENV=production
+      - NUXT_PUBLIC_SITE_URL=https://forkmyfolio-staging.nemesisnet.co.za
+      # Must stay UNQUOTED: the value is compared with strict equality to 'true'.
+      # Quotes here leave a literal "false" in the container and the toggle can
+      # never be switched on.
+      - NUXT_PUBLIC_INDEXABLE=false
+      # v1.3.0: optional sign-in link (public boolean only; no IdP URL in assets).
+      - NUXT_PUBLIC_SOCIAL_LOGIN_ENABLED=true
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    mem_limit: 2048m
+    mem_reservation: 128m
+    cpus: 4
+    pids_limit: 2048
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ── Redis (internal only, no published ports) ─────────────────────────────
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    networks:
+      - forkmyfolio-internal
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    mem_limit: 1024m
+    mem_reservation: 128m
+    cpus: 2
+    pids_limit: 1024
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ── MySQL (internal only, no published ports) ─────────────────────────────
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      - MYSQL_ROOT_PASSWORD=${DB_PASSWORD:?DB_PASSWORD is required}
+      - MYSQL_DATABASE=forkmyfolio_db-staging
+    command:
+      - --innodb-buffer-pool-size=256M
+      - --max-connections=100
+      - --innodb-flush-log-at-trx-commit=2
+    volumes:
+      - forkmyfolio_mysql_data_staging:/var/lib/mysql
+    networks:
+      - forkmyfolio-internal
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_PASSWORD}"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    mem_limit: 1g
+    mem_reservation: 256m
+    cpus: 1.0
+    pids_limit: 512
+    stop_grace_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  forkmyfolio-edge:
+    driver: bridge
+  forkmyfolio-internal:
+    driver: bridge
+
+volumes:
+  # Named so that a stack called `forkmyfolio-staging` reuses the existing
+  # rack volume `forkmyfolio-staging_forkmyfolio_mysql_data_staging`.
+  forkmyfolio_mysql_data_staging:
+    driver: local

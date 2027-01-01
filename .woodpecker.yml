@@ -9,12 +9,21 @@
 # Required secrets (owner: create in Woodpecker before first run):
 #   DOCKER_USERNAME   - Docker Hub username (or CI access-token user)
 #   DOCKER_PASSWORD   - Docker Hub password / access token (push scope)
+#   PORTAINER_API_KEY - Portainer API key for the deploy steps (org secret)
 #
 # Behaviour:
-#   - push to main          -> tests, then images tagged :dev
-#   - tag v<version>        -> tests, then images tagged :<version> (e.g. :v1.4.8.3)
-#   - manual run            -> tests, then images tagged :dev
+#   - push to main          -> tests, then images tagged :dev (no deploy)
+#   - push to staging       -> tests, images tagged :staging, then deploy
+#                              staging Portainer stack 124 (endpoint 4)
+#   - tag v<version>        -> tests, images tagged :<version> (e.g.
+#                              :v1.4.8.3), then deploy prod Portainer
+#                              stack 26 (endpoint 3) pinned to the tag
+#   - manual run            -> tests, then images tagged :dev/:staging by
+#                              branch (deploy steps stay branch/tag-gated)
 #   - build steps depend on their test steps (a red test blocks the push)
+#   - deploy steps are fetch-pin-PUT: the live stack file + env are fetched
+#     from Portainer, only the four forkmyfolio-*-oss image tags are pinned,
+#     validated, then PUT back. Nothing secret lives in this file.
 #
 # Agent requirements:
 #   - test-backend runs Testcontainers (MySQL) -> needs the Docker socket on
@@ -65,8 +74,8 @@ steps:
     commands:
       - echo "Building backend..."
       - echo $${DOCKER_PASSWORD} | docker login -u $${DOCKER_USERNAME} --password-stdin
-      - TAG=$${CI_COMMIT_TAG:-dev}; docker build --no-cache -t nemesisguy/forkmyfolio-backend-oss:$$TAG backend
-      - TAG=$${CI_COMMIT_TAG:-dev}; docker push nemesisguy/forkmyfolio-backend-oss:$$TAG
+      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_BRANCH}" = "staging" ]; then TAG=staging; fi; docker build --no-cache -t nemesisguy/forkmyfolio-backend-oss:$$TAG backend'
+      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_BRANCH}" = "staging" ]; then TAG=staging; fi; docker push nemesisguy/forkmyfolio-backend-oss:$$TAG'
     environment:
       DOCKER_USERNAME:
         from_secret: DOCKER_USERNAME
@@ -83,8 +92,8 @@ steps:
     commands:
       - echo "Building admin frontend..."
       - echo $${DOCKER_PASSWORD} | docker login -u $${DOCKER_USERNAME} --password-stdin
-      - TAG=$${CI_COMMIT_TAG:-dev}; docker build --no-cache -t nemesisguy/forkmyfolio-frontend-oss:$$TAG frontend-admin
-      - TAG=$${CI_COMMIT_TAG:-dev}; docker push nemesisguy/forkmyfolio-frontend-oss:$$TAG
+      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_BRANCH}" = "staging" ]; then TAG=staging; fi; docker build --no-cache -t nemesisguy/forkmyfolio-frontend-oss:$$TAG frontend-admin'
+      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_BRANCH}" = "staging" ]; then TAG=staging; fi; docker push nemesisguy/forkmyfolio-frontend-oss:$$TAG'
     environment:
       DOCKER_USERNAME:
         from_secret: DOCKER_USERNAME
@@ -101,8 +110,8 @@ steps:
     commands:
       - echo "Building public frontend (Nuxt)..."
       - echo $${DOCKER_PASSWORD} | docker login -u $${DOCKER_USERNAME} --password-stdin
-      - TAG=$${CI_COMMIT_TAG:-dev}; docker build --no-cache -t nemesisguy/forkmyfolio-nuxt-oss:$$TAG frontend-public
-      - TAG=$${CI_COMMIT_TAG:-dev}; docker push nemesisguy/forkmyfolio-nuxt-oss:$$TAG
+      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_BRANCH}" = "staging" ]; then TAG=staging; fi; docker build --no-cache -t nemesisguy/forkmyfolio-nuxt-oss:$$TAG frontend-public'
+      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_BRANCH}" = "staging" ]; then TAG=staging; fi; docker push nemesisguy/forkmyfolio-nuxt-oss:$$TAG'
     environment:
       DOCKER_USERNAME:
         from_secret: DOCKER_USERNAME
@@ -118,8 +127,8 @@ steps:
     commands:
       - echo "Building edge proxy..."
       - echo $${DOCKER_PASSWORD} | docker login -u $${DOCKER_USERNAME} --password-stdin
-      - TAG=$${CI_COMMIT_TAG:-dev}; docker build --no-cache -t nemesisguy/forkmyfolio-proxy-oss:$$TAG deploy/proxy
-      - TAG=$${CI_COMMIT_TAG:-dev}; docker push nemesisguy/forkmyfolio-proxy-oss:$$TAG
+      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_BRANCH}" = "staging" ]; then TAG=staging; fi; docker build --no-cache -t nemesisguy/forkmyfolio-proxy-oss:$$TAG deploy/proxy'
+      - 'TAG=dev; if [ -n "$${CI_COMMIT_TAG}" ]; then TAG="$${CI_COMMIT_TAG}"; elif [ "$${CI_BRANCH}" = "staging" ]; then TAG=staging; fi; docker push nemesisguy/forkmyfolio-proxy-oss:$$TAG'
     environment:
       DOCKER_USERNAME:
         from_secret: DOCKER_USERNAME
@@ -129,3 +138,72 @@ steps:
       - /var/run/docker.sock:/var/run/docker.sock
     when:
       event: [push, tag, manual]
+
+  # ─── DEPLOY STAGING (branch staging -> stack 124, endpoint 4) ───
+  # Fetch-pin-PUT onto the EXISTING forkmyfolio-staging stack: the live
+  # compose file and ALL env values stay server-side in Portainer; only
+  # the four forkmyfolio-*-oss image tags are pinned to :staging (built
+  # above from this branch). Abort-without-PUT if anything is unusable.
+  # Fallback shape: deploy/stacks/forkmyfolio-staging.compose.yml.
+  deploy-staging:
+    image: alpine:3.20
+    depends_on: [build-backend, build-frontend, build-nuxt, build-proxy]
+    commands:
+      - apk add --no-cache curl jq
+      - |
+        echo "Deploying staging stack via Portainer (fetch-pin-PUT stack 124, images :staging)..."
+        AUTH="X-API-Key: $${PORTAINER_API_KEY}"
+        BASE="https://portainer.nemesisnet.co.za/api"
+        curl -s "$BASE/stacks/$${STACK_ID}/file?endpointId=$${ENDPOINT_ID}" -H "$AUTH" | jq -r '.stackFileContent // .StackFileContent // empty' > /tmp/compose.yml
+        grep -q '^services:' /tmp/compose.yml || cp deploy/stacks/forkmyfolio-staging.compose.yml /tmp/compose.yml
+        grep -q '^services:' /tmp/compose.yml || { echo "ERROR: live and fallback compose unusable - aborting WITHOUT PUT"; exit 1; }
+        sed -i "s|nemesisguy/forkmyfolio-backend-oss:[^ \"']*|nemesisguy/forkmyfolio-backend-oss:staging|g; s|nemesisguy/forkmyfolio-frontend-oss:[^ \"']*|nemesisguy/forkmyfolio-frontend-oss:staging|g; s|nemesisguy/forkmyfolio-nuxt-oss:[^ \"']*|nemesisguy/forkmyfolio-nuxt-oss:staging|g; s|nemesisguy/forkmyfolio-proxy-oss:[^ \"']*|nemesisguy/forkmyfolio-proxy-oss:staging|g" /tmp/compose.yml
+        for img in backend frontend nuxt proxy; do grep -q "nemesisguy/forkmyfolio-$${img}-oss:staging" /tmp/compose.yml || { echo "ERROR: staging pin missing for $$img - aborting WITHOUT PUT"; exit 1; }; done
+        STACK_JSON=$$(curl -s "$BASE/stacks/$${STACK_ID}?endpointId=$${ENDPOINT_ID}" -H "$AUTH")
+        ENV=$$(echo "$STACK_JSON" | jq -c '.Env // .env // []')
+        PAYLOAD=$$(jq -n --rawfile sf /tmp/compose.yml --argjson env "$$ENV" '{ "prune": false, "repullImageAndRedeploy": true, "stackFileContent": $$sf, "env": $$env }')
+        HTTP_CODE=$$(curl -s -o /tmp/portainer-resp.txt -w "%{http_code}" -X PUT "$BASE/stacks/$${STACK_ID}?endpointId=$${ENDPOINT_ID}" -H "$AUTH" -H "Content-Type: application/json" -d "$$PAYLOAD")
+        echo "Portainer responded: $$HTTP_CODE"
+        [ "$$HTTP_CODE" -ge 200 ] && [ "$$HTTP_CODE" -lt 300 ]
+    environment:
+      PORTAINER_API_KEY:
+        from_secret: PORTAINER_API_KEY
+      STACK_ID: "124"
+      ENDPOINT_ID: "4"
+    when:
+      event: [push, tag, manual]
+      branch: staging
+
+  # ─── DEPLOY PROD (release tags -> stack 26, endpoint 3) ───
+  # Same fetch-pin-PUT onto the EXISTING forkmyfolio prod stack, pinning
+  # all four images to the release tag. Release gate: push a v<version>
+  # tag only after the staging branch has soaked the same code.
+  # Fallback shape: deploy/stacks/forkmyfolio-prod.compose.yml.
+  deploy-prod:
+    image: alpine:3.20
+    depends_on: [build-backend, build-frontend, build-nuxt, build-proxy]
+    commands:
+      - apk add --no-cache curl jq
+      - |
+        echo "Deploying prod stack via Portainer (fetch-pin-PUT stack 26, images :$${CI_COMMIT_TAG})..."
+        AUTH="X-API-Key: $${PORTAINER_API_KEY}"
+        BASE="https://portainer.nemesisnet.co.za/api"
+        TAG="$${CI_COMMIT_TAG}"
+        curl -s "$BASE/stacks/$${STACK_ID}/file?endpointId=$${ENDPOINT_ID}" -H "$AUTH" | jq -r '.stackFileContent // .StackFileContent // empty' > /tmp/compose.yml
+        grep -q '^services:' /tmp/compose.yml || cp deploy/stacks/forkmyfolio-prod.compose.yml /tmp/compose.yml
+        grep -q '^services:' /tmp/compose.yml || { echo "ERROR: live and fallback compose unusable - aborting WITHOUT PUT"; exit 1; }
+        sed -i "s|(nemesisguy/forkmyfolio-backend-oss):[^ \"']*|\1:$${TAG}|g; s|(nemesisguy/forkmyfolio-frontend-oss):[^ \"']*|\1:$${TAG}|g; s|(nemesisguy/forkmyfolio-nuxt-oss):[^ \"']*|\1:$${TAG}|g; s|(nemesisguy/forkmyfolio-proxy-oss):[^ \"']*|\1:$${TAG}|g" /tmp/compose.yml
+        for img in backend frontend nuxt proxy; do grep -q "nemesisguy/forkmyfolio-$${img}-oss:$${TAG}" /tmp/compose.yml || { echo "ERROR: prod pin missing for $$img - aborting WITHOUT PUT"; exit 1; }; done
+        STACK_JSON=$$(curl -s "$BASE/stacks/$${STACK_ID}?endpointId=$${ENDPOINT_ID}" -H "$AUTH")
+        ENV=$$(echo "$STACK_JSON" | jq -c '.Env // .env // []')
+        PAYLOAD=$$(jq -n --rawfile sf /tmp/compose.yml --argjson env "$$ENV" '{ "prune": false, "repullImageAndRedeploy": true, "stackFileContent": $$sf, "env": $$env }')
+        HTTP_CODE=$$(curl -s -o /tmp/portainer-resp.txt -w "%{http_code}" -X PUT "$BASE/stacks/$${STACK_ID}?endpointId=$${ENDPOINT_ID}" -H "$AUTH" -H "Content-Type: application/json" -d "$$PAYLOAD")
+        echo "Portainer responded: $$HTTP_CODE"
+        [ "$$HTTP_CODE" -ge 200 ] && [ "$$HTTP_CODE" -lt 300 ]
+    environment:
+      PORTAINER_API_KEY:
+        from_secret: PORTAINER_API_KEY
+      STACK_ID: "26"
+      ENDPOINT_ID: "3"
+    when:
+      event: [tag]
