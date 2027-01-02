@@ -50,6 +50,12 @@ class PortfolioDownloadControllerTest {
     @Mock
     private com.forkmyfolio.cache.StampedeGuard stampedeGuard;
 
+    @Mock
+    private com.forkmyfolio.service.PresentationConfigService presentationConfigService;
+
+    @Mock
+    private com.forkmyfolio.service.impl.ExportContentService exportContentService;
+
     @InjectMocks
     private PortfolioDownloadController portfolioDownloadController;
 
@@ -149,5 +155,38 @@ class PortfolioDownloadControllerTest {
         mockMvc.perform(get("/api/v1/portfolios/jane-doe/markdown"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(is(new String(mdContent, StandardCharsets.UTF_8))));
+    }
+
+    // §27q: owner-only versioned downloads resolve the SAVED presentation
+    // format; non-owners get an indistinguishable 404.
+    @Test
+    void downloadPresentationPdf_owner_resolvesSavedBriefContext() throws Exception {
+        User owner = new User();
+        owner.setFirstName("Jane");
+        owner.setLastName("Doe");
+        byte[] pdfContent = "brief-pdf-content".getBytes(StandardCharsets.UTF_8);
+        var pdfFile = new PdfGenerationService.PdfFile(pdfContent, "brief.pdf");
+        var ctx = com.forkmyfolio.service.pdf.PresentationContext.defaults();
+
+        when(portfolioService.getPublicPortfolioUserBySlug(anyString())).thenReturn(owner);
+        when(userService.isCurrentUser(owner)).thenReturn(true);
+        when(presentationConfigService.resolve(owner, com.forkmyfolio.model.enums.PresentationFormat.BRIEF))
+                .thenReturn(ctx);
+        when(pdfGenerationService.generatePortfolioPdf(any(User.class), eq(ExportVisibility.OWNER), eq(ctx)))
+                .thenReturn(pdfFile);
+
+        mockMvc.perform(get("/api/v1/portfolios/jane-doe/presentation/BRIEF/pdf"))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(pdfContent));
+    }
+
+    @Test
+    void downloadPresentationPdf_nonOwner_404() throws Exception {
+        User owner = new User();
+        when(portfolioService.getPublicPortfolioUserBySlug(anyString())).thenReturn(owner);
+        when(userService.isCurrentUser(owner)).thenReturn(false);
+
+        mockMvc.perform(get("/api/v1/portfolios/jane-doe/presentation/BRIEF/pdf"))
+                .andExpect(status().isNotFound());
     }
 }

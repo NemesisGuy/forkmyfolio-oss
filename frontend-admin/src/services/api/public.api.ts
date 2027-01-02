@@ -143,6 +143,27 @@ export const downloadVCardBySlug = (slug: string): Promise<Response> => {
  * and wrote cover letter text. Unlike the other download helpers this MUST
  * send the Authorization header — ownership decides between 200 and 404.
  */
+/**
+ * §27q: OWNER-ONLY versioned downloads — the authenticated owner's saved
+ * Brief CV / Full CV presentation formats, as PDF or Markdown. The backend
+ * answers an indistinguishable 404 to non-owners and guests.
+ */
+export type PresentationDownloadFormat = 'BRIEF' | 'FULL';
+
+export const downloadPresentationPdfBySlug = (slug: string, format: PresentationDownloadFormat): Promise<Response> => {
+  return fetchWithAuth<Response>(`/portfolios/${slug}/presentation/${format.toLowerCase()}/pdf`, {
+    method: 'GET',
+    responseType: 'raw'
+  }, true) as unknown as Promise<Response>;
+};
+
+export const downloadPresentationMarkdownBySlug = (slug: string, format: PresentationDownloadFormat): Promise<Response> => {
+  return fetchWithAuth<Response>(`/portfolios/${slug}/presentation/${format.toLowerCase()}/markdown`, {
+    method: 'GET',
+    responseType: 'raw'
+  }, true) as unknown as Promise<Response>;
+};
+
 export const downloadCoverLetterBySlug = (slug: string, opts: { company?: string; role?: string } = {}): Promise<Response> => {
   const params = new URLSearchParams();
   if (opts.company) params.set('company', opts.company);
@@ -218,4 +239,6 @@ export const publicApi = {
   downloadMarkdownBySlug,
   downloadVCardBySlug,
   downloadCoverLetterBySlug,
+  downloadPresentationPdfBySlug,
+  downloadPresentationMarkdownBySlug,
 };

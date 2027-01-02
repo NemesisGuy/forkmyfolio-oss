@@ -24,11 +24,22 @@
               </div>
               <h5 class="card-title glass-title">PDF Portfolio</h5>
               <p class="card-text glass-subtitle small flex-grow-1">A professional, print-ready PDF
-                version of your portfolio.</p>
-              <button :disabled="isLoading" class="btn btn-danger mt-auto interactive-lift"
-                      @click="handleDownloadPdf">
-                Download PDF
-              </button>
+                version of your portfolio. Pick the short Brief CV (featured projects +
+                see-more) or the complete Full CV — your saved Presentation formats.</p>
+              <div class="d-grid gap-2 mt-auto">
+                <button :disabled="isLoading" class="btn btn-danger interactive-lift"
+                        @click="handleDownloadPdf">
+                  Download PDF
+                </button>
+                <button :disabled="isLoading" class="btn btn-outline-danger interactive-lift"
+                        data-testid="download-brief-pdf" @click="handleDownloadBriefPdf">
+                  Brief CV PDF
+                </button>
+                <button :disabled="isLoading" class="btn btn-outline-danger interactive-lift"
+                        data-testid="download-full-pdf" @click="handleDownloadFullPdf">
+                  Full CV PDF
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -40,11 +51,22 @@
               <div class="mb-3"><FileCode class="display-4 text-info" /></div>
               <h5 class="card-title glass-title">Markdown File</h5>
               <p class="card-text glass-subtitle small flex-grow-1">A plain-text Markdown file,
-                perfect for version control or static site generators.</p>
-              <button :disabled="isLoading" class="btn btn-info mt-auto interactive-lift"
-                      @click="handleDownloadMd">
-                Download .md
-              </button>
+                perfect for version control or static site generators. Brief and Full
+                versions use your saved Presentation formats.</p>
+              <div class="d-grid gap-2 mt-auto">
+                <button :disabled="isLoading" class="btn btn-info interactive-lift"
+                        @click="handleDownloadMd">
+                  Download .md
+                </button>
+                <button :disabled="isLoading" class="btn btn-outline-info interactive-lift"
+                        data-testid="download-brief-md" @click="handleDownloadBriefMd">
+                  Brief CV .md
+                </button>
+                <button :disabled="isLoading" class="btn btn-outline-info interactive-lift"
+                        data-testid="download-full-md" @click="handleDownloadFullMd">
+                  Full CV .md
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -127,11 +149,14 @@ import {authService} from '@/services/authService';
 import {
   downloadCoverLetterBySlug,
   downloadMarkdownBySlug,
+  downloadPresentationMarkdownBySlug,
+  downloadPresentationPdfBySlug,
   downloadPublicPortfolioBySlug,
   downloadVCardBySlug,
   getMyPublicProfile,
   settingsApi
 } from '@/services/api';
+import type { PresentationDownloadFormat } from '@/services/api/public.api';
 import {getFilenameFromResponse, triggerDownload} from '@/utils/downloadUtils';
 import ErrorModal from '@/components/common/modals/ErrorModal.vue';
 import LoadingModal from '@/components/common/modals/LoadingModal.vue';
@@ -212,6 +237,16 @@ const createDownloadHandler = (downloadFunc: (slug: string) => Promise<Response>
 
 const handleDownloadPdf = createDownloadHandler(downloadPublicPortfolioBySlug, 'pdf', 'pdf');
 const handleDownloadMd = createDownloadHandler(downloadMarkdownBySlug, 'md', 'md');
+// §27q: owner-only saved-presentation versions (Brief CV / Full CV),
+// downloadable any time from here regardless of Export Settings mode.
+const presentationPdf = (format: PresentationDownloadFormat) =>
+  createDownloadHandler((slug: string) => downloadPresentationPdfBySlug(slug, format), 'pdf', 'pdf');
+const presentationMd = (format: PresentationDownloadFormat) =>
+  createDownloadHandler((slug: string) => downloadPresentationMarkdownBySlug(slug, format), 'md', 'md');
+const handleDownloadBriefPdf = presentationPdf('BRIEF');
+const handleDownloadFullPdf = presentationPdf('FULL');
+const handleDownloadBriefMd = presentationMd('BRIEF');
+const handleDownloadFullMd = presentationMd('FULL');
 const handleDownloadVcf = createDownloadHandler(downloadVCardBySlug, 'vcf', 'vcf');
 const handleDownloadCoverLetter = createDownloadHandler(
     (slug: string) => downloadCoverLetterBySlug(slug), 'cover letter', 'pdf');

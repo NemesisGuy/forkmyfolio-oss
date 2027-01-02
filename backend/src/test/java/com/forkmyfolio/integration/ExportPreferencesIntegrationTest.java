@@ -147,6 +147,10 @@ public class ExportPreferencesIntegrationTest extends AbstractMySqlIntegrationTe
         project.setTitle(projectTitle);
         project.setDescription(projectDescription);
         project.setVisible(true);
+        // §27q: BRIEF exports default to the featured shortlist — seed this
+        // project featured so the brief-mode assertions below exercise
+        // render-mode trimming (caps/omissions), not selection.
+        project.setFeatured(true);
         project.setDisplayOrder(0);
         Project savedProject = projectRepository.save(project);
         // KeyFeature rows are managed through the project relation.

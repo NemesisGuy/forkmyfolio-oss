@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.22] - 2027-01-02
+
+### ✨ Features
+
+- **Visitor download version + owner anytime downloads (§27q).** New
+  per-user setting `export.mode.public` (FULL default) chooses what
+  guests receive from the public homepage buttons — set it to BRIEF
+  and visitors get your short Brief CV (featured shortlist + see-more;
+  missing/malformed fails safe to FULL, hidden content still never
+  leaks). Owners can download either saved version any time:
+  owner-only `/{slug}/presentation/{BRIEF|FULL}/pdf|markdown`
+  endpoints (indistinguishable 404 for non-owners), explicit
+  Brief/Full buttons on Data & Exports, and owner homepage downloads
+  now honour `export.mode` + the saved Brief presentation context.
+  Previously every download path generated FULL/public, so Brief
+  settings appeared to do nothing.
+
 ## [1.4.8.20] - 2027-01-01
 
 ### ✨ Features

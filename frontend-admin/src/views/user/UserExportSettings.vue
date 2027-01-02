@@ -23,9 +23,10 @@
             <!-- Privacy note (mirrors the Display Settings page's phrasing) -->
             <p class="text-muted small mb-4">
               <Info class="me-1" aria-hidden="true"/>
-              These preferences apply to your own downloads while you are logged in. Public
-              visitors keep receiving the public version of your portfolio; the only public
-              behaviour you can change here is the cover-letter switch in the Cover Letter card.
+              Export Mode below applies to your own downloads while you are logged in.
+              The separate <strong>Visitor Download Version</strong> card further down
+              chooses what visitors get from your public homepage (Brief or Full).
+              Everything else here stays owner-only.
             </p>
 
             <!-- Export Mode -->
@@ -70,6 +71,58 @@
                       A concise CV: long descriptions are left out and achievement/feature
                       lists are trimmed to the top three. Your text is never rewritten —
                       only shortened by omission.
+                    </p>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Visitor Download Version (§27q): what guests receive from
+                 the public homepage buttons. Independent of your own
+                 Export Mode above; Brief shows your featured shortlist
+                 + see-more link, Full shows everything public. -->
+            <div class="card glass-card shadow-sm mb-4">
+              <div class="card-header">
+                <h5 class="mb-0">Visitor Download Version</h5>
+              </div>
+              <div class="card-body p-4">
+                <div class="form-check mb-3">
+                  <input
+                    id="public-mode-full"
+                    v-model="publicMode"
+                    :disabled="isSaving"
+                    class="form-check-input"
+                    name="publicMode"
+                    type="radio"
+                    value="FULL"
+                    @change="isDirty = true"
+                  >
+                  <label class="form-check-label" for="public-mode-full">
+                    <strong>Full CV</strong>
+                    <p class="form-text text-muted mt-0">
+                      Visitors download the complete portfolio. This is the default —
+                      nothing changes for existing visitors.
+                    </p>
+                  </label>
+                </div>
+                <div class="form-check">
+                  <input
+                    id="public-mode-brief"
+                    v-model="publicMode"
+                    :disabled="isSaving"
+                    class="form-check-input"
+                    name="publicMode"
+                    type="radio"
+                    value="BRIEF"
+                    @change="isDirty = true"
+                  >
+                  <label class="form-check-label" for="public-mode-brief">
+                    <strong>Brief CV</strong>
+                    <p class="form-text text-muted mt-0">
+                      Visitors download the short version: your featured projects
+                      (max 6) in Brief render mode, with a “See more projects”
+                      link to the rest. Content stays public-only — hidden items
+                      are never included.
                     </p>
                   </label>
                 </div>
@@ -281,6 +334,7 @@ import type { AdminSetting, User } from '@/types';
  */
 
 const MODE_SETTING = 'export.mode';
+const PUBLIC_MODE_SETTING = 'export.mode.public';
 const SECTION_PREFIX = 'export.section.';
 const COVER_LETTER_SETTING = 'export.coverletter.mode';
 const PUBLIC_COVER_LETTER_SETTING = 'export.coverletter.public';
@@ -299,6 +353,8 @@ const sections = ref([
 ]);
 
 const selectedMode = ref('FULL');
+// §27q: version visitors download from the public homepage (FULL|BRIEF).
+const publicMode = ref<'FULL' | 'BRIEF'>('FULL');
 // Phase 0.19: the 3-mode cover letter choice. OFF mirrors the backend's
 // fail-closed default; a malformed server value also renders as OFF.
 const VALID_COVER_LETTER_MODES = ['OFF', 'IN_PDF', 'SEPARATE'] as const;
@@ -320,6 +376,7 @@ const errorMessage = ref('');
 // the save handler only sends settings whose value actually changed.
 const serverSettings = ref<Map<string, AdminSetting>>(new Map());
 const originalMode = ref('FULL');
+const originalPublicMode = ref<'FULL' | 'BRIEF'>('FULL');
 const originalCoverLetterMode = ref('OFF');
 const originalPublicCoverLetterInPdf = ref(false);
 const originalSectionValues = ref<Map<string, boolean>>(new Map());
@@ -338,7 +395,7 @@ onMounted(async () => {
     // uuid) is available for saving.
     const byName = new Map<string, AdminSetting>();
     for (const setting of userSettings) {
-      if (setting.name === MODE_SETTING || setting.name.startsWith(SECTION_PREFIX)
+      if (setting.name === MODE_SETTING || setting.name === PUBLIC_MODE_SETTING || setting.name.startsWith(SECTION_PREFIX)
           || setting.name === COVER_LETTER_SETTING
           || setting.name === PUBLIC_COVER_LETTER_SETTING) {
         byName.set(setting.name, setting);
@@ -351,6 +408,12 @@ onMounted(async () => {
     const serverMode = (modeSetting?.value ?? 'FULL').toUpperCase();
     selectedMode.value = serverMode === 'BRIEF' ? 'BRIEF' : 'FULL';
     originalMode.value = selectedMode.value;
+
+    // §27q: visitor version fails safe to FULL (only explicit BRIEF counts).
+    const publicModeSetting = byName.get(PUBLIC_MODE_SETTING);
+    const serverPublicMode = (publicModeSetting?.value ?? 'FULL').trim().toUpperCase();
+    publicMode.value = serverPublicMode === 'BRIEF' ? 'BRIEF' : 'FULL';
+    originalPublicMode.value = publicMode.value;
 
     // Cover letter: server value if present and valid, otherwise OFF
     // (fail-closed — mirrors the backend's malformed-value handling).
@@ -410,6 +473,13 @@ const handleSaveSettings = async () => {
     if (selectedMode.value !== originalMode.value) {
       payload.push({uuid: modeSetting.uuid, value: selectedMode.value});
     }
+    if (publicMode.value !== originalPublicMode.value) {
+      const setting = serverSettings.value.get(PUBLIC_MODE_SETTING);
+      if (!setting?.uuid) {
+        throw new Error("The visitor download version setting was not found for your account.");
+      }
+      payload.push({uuid: setting.uuid, value: publicMode.value});
+    }
     // Phase 0.19: the cover letter mode rides exactly the same mechanism.
     if (coverLetterMode.value !== originalCoverLetterMode.value) {
       const setting = serverSettings.value.get(COVER_LETTER_SETTING);
@@ -456,6 +526,13 @@ const handleSaveSettings = async () => {
       selectedMode.value = serverMode === 'BRIEF' ? 'BRIEF' : 'FULL';
       originalMode.value = selectedMode.value;
     }
+    const refreshedPublicMode = refreshedByName.get(PUBLIC_MODE_SETTING);
+    if (refreshedPublicMode) {
+      serverSettings.value.set(PUBLIC_MODE_SETTING, refreshedPublicMode);
+      const serverPublicMode = (refreshedPublicMode.value ?? 'FULL').trim().toUpperCase();
+      publicMode.value = serverPublicMode === 'BRIEF' ? 'BRIEF' : 'FULL';
+      originalPublicMode.value = publicMode.value;
+    }
     for (const section of sections.value) {
       const refreshed = refreshedByName.get(SECTION_PREFIX + section.key);
       if (refreshed) {
@@ -494,6 +571,7 @@ const handleSaveSettings = async () => {
 /** Resets the form back to the values as loaded from the server. */
 const resetChanges = () => {
   selectedMode.value = originalMode.value;
+  publicMode.value = originalPublicMode.value;
   coverLetterMode.value = originalCoverLetterMode.value;
   publicCoverLetterInPdf.value = originalPublicCoverLetterInPdf.value;
   for (const section of sections.value) {

@@ -102,6 +102,23 @@ public class ExportContentService {
     private String publicBaseUrl;
 
     /**
+     * §27q: the owner's own download render mode from {@code export.mode}
+     * (FULL when unset/malformed). Exposed for the download controller —
+     * controllers must not touch repositories/entities (NAG-01).
+     */
+    @Transactional(readOnly = true)
+    public ExportMode resolveOwnerExportMode(User owner) {
+        try {
+            String raw = userSettingRepository.findByUserAndName(owner, ExportPreferences.MODE_SETTING)
+                    .map(UserSetting::getValue)
+                    .orElse(null);
+            return raw != null && "BRIEF".equalsIgnoreCase(raw.trim()) ? ExportMode.BRIEF : ExportMode.FULL;
+        } catch (RuntimeException ignored) {
+            return ExportMode.FULL;
+        }
+    }
+
+    /**
      * Builds the export content for the given portfolio owner under the
      * given visibility contract. MUST be called inside a transaction (the
      * generation services already are): lazy collections (user skills,
@@ -125,8 +142,15 @@ public class ExportContentService {
         // deliberate exception: the separate PUBLIC cover-letter switch
         // (Phase 0.26), which the owner must opt into explicitly.
         Map<String, String> settingOverrides = loadExportSettingOverrides(owner);
+        // §27q: PUBLIC exports default to FULL (byte-identical history),
+        // except the owner's explicit public-version setting may select
+        // the BRIEF render mode for visitors. Visibility filtering is
+        // unchanged (publicView still gates hidden content everywhere).
         ExportPreferences prefs = publicView
-                ? ExportPreferences.defaults()
+                ? new ExportPreferences(
+                        ExportPreferences.parsePublicMode(
+                                settingOverrides.get(ExportPreferences.PUBLIC_MODE_SETTING)),
+                        true, true, true, true, true, true, true, CoverLetterExportMode.OFF)
                 : ExportPreferences.fromUserSettings(settingOverrides);
         CoverLetterExportMode coverLetterMode = publicView
                 ? ExportPreferences.parsePublicCoverLetterMode(
@@ -142,6 +166,43 @@ public class ExportContentService {
                 projectRepository.findByUserOrderByDisplayOrderAsc(owner),
                 prefs.projects(),
                 publicView, "project", Project::isVisible);
+
+        // §27p/§27q: BRIEF render mode gets the featured-shortlist default
+        // (max 6 featured, display order) + see-more link. Applies to OWNER
+        // exports (export.mode) and to PUBLIC exports when the owner set
+        // export.mode.public=BRIEF. Hidden projects never count (visible-only).
+        String seeMoreProjectsUrl = null;
+        long seeMoreProjectsCount = 0;
+        if (prefs.mode() == ExportMode.BRIEF && prefs.projects()) {
+            java.util.Set<java.util.UUID> briefExcludedPublic = new java.util.HashSet<>();
+            List<Project> briefProjects = new java.util.ArrayList<>();
+            for (Project proj : projects) {
+                // Website-visibility rule: the featured flag only matters for
+                // projects visitors can see. Hidden featured projects stay
+                // out of the visitor-facing shortlist (they remain in OWNER
+                // exports via the selected list, just below the cap line —
+                // here they are neither kept nor counted).
+                if (proj.isVisible() && proj.isFeatured()) {
+                    briefProjects.add(proj);
+                } else if (proj.isVisible()) {
+                    briefExcludedPublic.add(proj.getUuid());
+                }
+            }
+            if (briefProjects.size() > 6) {
+                for (Project dropped : briefProjects.subList(6, briefProjects.size())) {
+                    if (dropped.isVisible()) {
+                        briefExcludedPublic.add(dropped.getUuid());
+                    }
+                }
+                briefProjects = new java.util.ArrayList<>(briefProjects.subList(0, 6));
+            }
+            projects = briefProjects;
+            String seeMoreBase = publicBaseUrl == null ? "" : publicBaseUrl.trim().replaceAll("/+$", "");
+            if (!briefExcludedPublic.isEmpty() && !seeMoreBase.isEmpty()) {
+                seeMoreProjectsUrl = seeMoreBase + "/" + owner.getSlug() + "/projects";
+                seeMoreProjectsCount = briefExcludedPublic.size();
+            }
+        }
 
         // K2 (§26b): additional projects are visible-only in every export
         // context (hidden entries never leak, even to the owner), ordered,
@@ -233,7 +294,7 @@ public class ExportContentService {
                 profile.getCoverLetterTemplate(),
                 coverLetterMode,
                 additionalProjects,
-                null, 0);
+                seeMoreProjectsUrl, seeMoreProjectsCount);
     }
 
     /**
@@ -394,6 +455,7 @@ public class ExportContentService {
         return userSettingRepository.findByUser(owner).stream()
                 .filter(setting -> setting.getName() != null
                         && (ExportPreferences.MODE_SETTING.equals(setting.getName())
+                                || ExportPreferences.PUBLIC_MODE_SETTING.equals(setting.getName())
                                 || setting.getName().startsWith(ExportPreferences.SECTION_PREFIX)
                                 || ExportPreferences.COVER_LETTER_MODE_SETTING.equals(setting.getName())
                                 || ExportPreferences.PUBLIC_COVER_LETTER_MODE_SETTING.equals(setting.getName())))

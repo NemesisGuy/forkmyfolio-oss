@@ -193,6 +193,18 @@ public class ExportPreferencesTest {
                 .isEqualTo(ExportMode.FULL);
     }
 
+    // §27q: visitor download version — fail-safe FULL, only explicit BRIEF counts.
+    @Test
+    void parsePublicMode_onlyExplicitBriefSelectsBrief() {
+        assertThat(ExportPreferences.parsePublicMode("BRIEF")).isEqualTo(ExportMode.BRIEF);
+        assertThat(ExportPreferences.parsePublicMode(" brief ")).isEqualTo(ExportMode.BRIEF);
+        assertThat(ExportPreferences.parsePublicMode("FULL")).isEqualTo(ExportMode.FULL);
+        assertThat(ExportPreferences.parsePublicMode(null)).isEqualTo(ExportMode.FULL);
+        assertThat(ExportPreferences.parsePublicMode("")).isEqualTo(ExportMode.FULL);
+        assertThat(ExportPreferences.parsePublicMode("garbage")).isEqualTo(ExportMode.FULL);
+        assertThat(ExportPreferences.PUBLIC_MODE_SETTING).isEqualTo("export.mode.public");
+    }
+
     @Test
     void nonExportSettings_areIgnored() {
         Map<String, String> overrides = new HashMap<>();

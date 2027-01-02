@@ -82,6 +82,7 @@ public class SettingServiceImpl implements SettingService {
         // Seeded as global defaults so GET/PUT /api/v1/me/settings exposes
         // them with safe values; users override them via UserSetting rows.
         createSettingIfNotExists("export.mode", "FULL", "Export mode for your own downloads: FULL (complete portfolio) or BRIEF (concise resume).");
+        createSettingIfNotExists("export.mode.public", "FULL", "Version visitors download from your public homepage: FULL (complete portfolio) or BRIEF (short resume with featured projects + see-more link).");
         createSettingIfNotExists("export.section.summary", "true", "Include the Summary / About section in your own exports.");
         createSettingIfNotExists("export.section.experience", "true", "Include the Experience section in your own exports.");
         createSettingIfNotExists("export.section.projects", "true", "Include the Projects section in your own exports.");

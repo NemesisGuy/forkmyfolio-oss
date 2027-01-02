@@ -49,6 +49,15 @@ public record ExportPreferences(
     /** UserSetting name carrying the export mode ({@code FULL}|{@code BRIEF}). */
     public static final String MODE_SETTING = "export.mode";
 
+    /**
+     * §27q: UserSetting selecting which VERSION visitors receive from the
+     * public homepage downloads ({@code FULL}|{@code BRIEF}). Owner uploads
+     * honour their own export.mode / explicit dashboard choice instead.
+     * Fail-safe FULL when missing/malformed (never silently shorten a
+     * visitor's download).
+     */
+    public static final String PUBLIC_MODE_SETTING = "export.mode.public";
+
     /** UserSetting name prefix for the per-section toggles. */
     public static final String SECTION_PREFIX = "export.section.";
 
@@ -151,6 +160,18 @@ public record ExportPreferences(
      * blank, malformed, {@code OFF} and {@code SEPARATE} all resolve to
      * OFF, so a corrupted or legacy value can never leak the letter.
      */
+    /**
+     * §27q: parses the PUBLIC download version. Fail-safe FULL: only an
+     * explicit {@code BRIEF} (case/space tolerant) shortens visitor
+     * downloads; anything else keeps today's FULL behaviour.
+     */
+    public static ExportMode parsePublicMode(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return ExportMode.FULL;
+        }
+        return "BRIEF".equalsIgnoreCase(raw.trim()) ? ExportMode.BRIEF : ExportMode.FULL;
+    }
+
     public static CoverLetterExportMode parsePublicCoverLetterMode(String raw) {
         if (raw == null || raw.isBlank()) {
             return CoverLetterExportMode.OFF;

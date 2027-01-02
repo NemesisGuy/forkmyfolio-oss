@@ -8,7 +8,11 @@ import com.forkmyfolio.model.enums.ExportVisibility;
 import com.forkmyfolio.model.enums.VisitorStatType;
 import com.forkmyfolio.cache.StampedeGuard;
 import com.forkmyfolio.service.PortfolioService;
+import com.forkmyfolio.service.PresentationConfigService;
 import com.forkmyfolio.service.UserService;
+import com.forkmyfolio.service.impl.ExportContentService;
+import com.forkmyfolio.model.enums.PresentationFormat;
+import com.forkmyfolio.service.pdf.PresentationContext;
 import com.forkmyfolio.service.impl.MarkdownGenerationService;
 import com.forkmyfolio.service.impl.PdfGenerationService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -40,6 +44,8 @@ public class PortfolioDownloadController {
         private final UserService userService;
         private final CacheManager cacheManager;
         private final StampedeGuard stampedeGuard;
+        private final PresentationConfigService presentationConfigService;
+        private final ExportContentService exportContentService;
 
         /** §27m: public-portfolio JSON cache (content-hash source for PDF keys). */
         private static final String PORTFOLIO_CACHE = "publicPortfolios";
@@ -100,8 +106,7 @@ public class PortfolioDownloadController {
                         }
                 }
 
-                PdfGenerationService.PdfFile pdfFile = pdfGenerationService.generatePortfolioPdf(user, template,
-                                visibility);
+                PdfGenerationService.PdfFile pdfFile = generatePdfForVisibility(user, template, visibility);
                 String outcome = storePublicPdfIfApplicable(slug, visibility, pdfFile);
                 return pdfResponse(pdfFile.content(), pdfFile.suggestedFilename(), outcome);
         }
@@ -116,8 +121,7 @@ public class PortfolioDownloadController {
                 // FIX: Adhere to architectural rules. Controller fetches the entity, service
                 // operates on it.
                 User user = portfolioService.getPublicPortfolioUserBySlug(slug);
-                MarkdownGenerationService.MarkdownFile mdFile = markdownGenerationService
-                                .generatePortfolioMarkdown(user, resolveVisibility(user));
+                MarkdownGenerationService.MarkdownFile mdFile = generateMarkdownForVisibility(user, resolveVisibility(user));
 
                 HttpHeaders headers = new HttpHeaders();
                 headers.setContentType(MediaType.parseMediaType("text/markdown;charset=UTF-8"));
@@ -129,6 +133,123 @@ public class PortfolioDownloadController {
                                 .headers(headers)
                                 .contentLength(mdFile.content().length)
                                 .body(mdFile.content());
+        }
+
+        /**
+         * §27q: OWNER-ONLY versioned downloads — the authenticated owner can
+         * pull either saved Presentation format (Brief CV / Full CV) as PDF
+         * or Markdown at any time. Non-owners/guests get the same
+         * indistinguishable 404 as the cover-letter endpoint (no existence
+         * oracle). Guests' homepage version is governed separately by
+         * {@code export.mode.public} inside the standard export path.
+         */
+        @GetMapping("/{slug}/presentation/{format}/pdf")
+        @Operation(summary = "Download one presentation version (owner only) as PDF")
+        @SkipApiResponseWrapper
+        public ResponseEntity<byte[]> downloadPresentationPdf(
+                        @Parameter(description = "The unique, URL-friendly slug of the user.", example = "jane-doe") @PathVariable String slug,
+                        @Parameter(description = "Presentation format: BRIEF or FULL.", example = "BRIEF") @PathVariable String format) {
+                User user = requireOwner(slug);
+                PresentationFormat fmt = strictDownloadFormat(format);
+                PdfGenerationService.PdfFile pdfFile = pdfGenerationService.generatePortfolioPdf(
+                                user, ExportVisibility.OWNER,
+                                presentationConfigService.resolve(user, fmt));
+                return pdfResponse(pdfFile.content(), pdfFile.suggestedFilename(), "BYPASS");
+        }
+
+        @GetMapping("/{slug}/presentation/{format}/markdown")
+        @Operation(summary = "Download one presentation version (owner only) as Markdown")
+        @SkipApiResponseWrapper
+        public ResponseEntity<byte[]> downloadPresentationMarkdown(
+                        @Parameter(description = "The unique, URL-friendly slug of the user.", example = "jane-doe") @PathVariable String slug,
+                        @Parameter(description = "Presentation format: BRIEF or FULL.", example = "BRIEF") @PathVariable String format) {
+                User user = requireOwner(slug);
+                PresentationFormat fmt = strictDownloadFormat(format);
+                MarkdownGenerationService.MarkdownFile mdFile = markdownGenerationService.generatePortfolioMarkdown(
+                                user, ExportVisibility.OWNER,
+                                presentationConfigService.resolve(user, fmt));
+                HttpHeaders headers = new HttpHeaders();
+                headers.setContentType(MediaType.parseMediaType("text/markdown;charset=UTF-8"));
+                headers.setContentDisposition(org.springframework.http.ContentDisposition.attachment()
+                                .filename(mdFile.suggestedFilename())
+                                .build());
+                return ResponseEntity.ok()
+                                .headers(headers)
+                                .contentLength(mdFile.content().length)
+                                .body(mdFile.content());
+        }
+
+        private User requireOwner(String slug) {
+                User user = portfolioService.getPublicPortfolioUserBySlug(slug);
+                if (!userService.isCurrentUser(user)) {
+                        throw new ResourceNotFoundException("Portfolio not found: " + slug);
+                }
+                return user;
+        }
+
+        private static PresentationFormat strictDownloadFormat(String raw) {
+                if (raw == null || raw.isBlank()) {
+                        throw new ResourceNotFoundException("Portfolio not found");
+                }
+                try {
+                        PresentationFormat fmt = PresentationFormat.valueOf(raw.trim().toUpperCase());
+                        if (fmt == PresentationFormat.WEBSITE) {
+                                throw new ResourceNotFoundException("Portfolio not found");
+                        }
+                        return fmt;
+                } catch (IllegalArgumentException invalid) {
+                        throw new ResourceNotFoundException("Portfolio not found");
+                }
+        }
+
+        /**
+         * §27q: OWNER downloads honour the saved Presentation format chosen
+         * by {@code export.mode} (BRIEF → Brief presentation context,
+         * otherwise the legacy preferences path). PUBLIC downloads never
+         * consult presentation config (PRV-1) — the guest version is the
+         * explicit {@code export.mode.public} setting resolved inside
+         * {@code ExportContentService}.
+         */
+        private PdfGenerationService.PdfFile generatePdfForVisibility(User user, String template,
+                        ExportVisibility visibility) {
+                if (visibility == ExportVisibility.OWNER) {
+                        PresentationFormat fmt = ownerDownloadFormat(user);
+                        if (fmt != null) {
+                                return pdfGenerationService.generatePortfolioPdf(user, visibility,
+                                                presentationConfigService.resolve(user, fmt));
+                        }
+                }
+                return pdfGenerationService.generatePortfolioPdf(user, template, visibility);
+        }
+
+        private MarkdownGenerationService.MarkdownFile generateMarkdownForVisibility(User user,
+                        ExportVisibility visibility) {
+                if (visibility == ExportVisibility.OWNER) {
+                        PresentationFormat fmt = ownerDownloadFormat(user);
+                        if (fmt != null) {
+                                return markdownGenerationService.generatePortfolioMarkdown(user, visibility,
+                                                presentationConfigService.resolve(user, fmt));
+                        }
+                }
+                return markdownGenerationService.generatePortfolioMarkdown(user, visibility);
+        }
+
+        /**
+         * §27q: BRIEF only when the owner's own {@code export.mode} preference
+         * is explicitly BRIEF (Export Settings radio) — resolve() alone
+         * cannot distinguish that from its BRIEF-format default, so the
+         * service reads the raw setting. FULL/absent → null (legacy path).
+         */
+        private PresentationFormat ownerDownloadFormat(User user) {
+                try {
+                        if (exportContentService.resolveOwnerExportMode(user)
+                                        == com.forkmyfolio.model.enums.ExportMode.BRIEF) {
+                                return PresentationFormat.BRIEF;
+                        }
+                } catch (RuntimeException ignored) {
+                        // Preference lookup must never break a download.
+                }
+                return null;
         }
 
         /**
