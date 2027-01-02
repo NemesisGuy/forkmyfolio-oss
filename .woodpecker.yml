@@ -35,6 +35,19 @@
 # NOT in CI (yet): Playwright e2e — it needs the full stack + seeded DEV data;
 # it stays the documented manual DEV gate until a stack-in-CI design exists.
 
+kind: pipeline
+type: docker
+name: forkmyfolio
+
+# Serialize this repo's pipelines: duplicate runs (main push + tag push at
+# the same commit, double reruns) ran in parallel on the shared CI agent,
+# starving each other (test-backend 15 min solo -> 27 min doubled), hitting
+# the 60-min repo timeout / colliding on wp_* docker networks, and every
+# run got killed. Queue them instead (fleet rule since Sentinel/SeedBox).
+concurrency:
+  limit: 1
+  group: forkmyfolio-pipeline
+
 steps:
   # ArchitectureTest (ArchUnit javaagent) exhausts/OOMs the surefire fork
   # on the shared CI agent (550 other tests pass) — excluded in CI until
