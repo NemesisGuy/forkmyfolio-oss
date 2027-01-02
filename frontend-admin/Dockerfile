@@ -4,6 +4,8 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
+ARG BUILD_HASH=
+ENV VITE_BUILD_HASH=$BUILD_HASH
 RUN npm run build
 
 # Stage 2: Serve the app using Nginx

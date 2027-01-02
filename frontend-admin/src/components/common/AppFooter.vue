@@ -41,6 +41,9 @@
           </a>
         </span>
       </div>
+      <div v-if="buildHash" class="build-stamp">
+        build {{ buildHash }}
+      </div>
     </div>
   </footer>
 </template>
@@ -48,6 +51,8 @@
 <script setup lang="ts">
 import { Github } from 'lucide-vue-next';
 import {formatDate} from '@/utils/index.js'; // <-- Import the utility
+
+const buildHash = import.meta.env.VITE_BUILD_HASH as string | undefined;
 
 /**
  * @file src/components/Footer.vue
@@ -72,6 +77,12 @@ import {formatDate} from '@/utils/index.js'; // <-- Import the utility
 
 .footer a {
   text-decoration: none;
+}
+
+.build-stamp {
+  opacity: 0.65;
+  font-size: 0.75rem;
+  margin-top: 0.15rem;
 }
 
 .footer a:hover {

@@ -2,6 +2,8 @@
 import { Github } from 'lucide-vue-next';
 import { formatDate } from '~/utils/dateUtils';
 
+const buildHash = useRuntimeConfig().public.buildHash as string | undefined;
+
 /**
  * @file app/components/AppFooter.vue
  * @description The main footer component for the application.
@@ -50,6 +52,9 @@ import { formatDate } from '~/utils/dateUtils';
           </a>
         </span>
       </div>
+      <div v-if="buildHash" class="build-stamp">
+        build {{ buildHash }}
+      </div>
     </div>
   </footer>
 </template>
@@ -68,6 +73,12 @@ import { formatDate } from '~/utils/dateUtils';
 
 .footer a {
   text-decoration: none;
+}
+
+.build-stamp {
+  opacity: 0.65;
+  font-size: 0.75rem;
+  margin-top: 0.15rem;
 }
 
 .footer a:hover {

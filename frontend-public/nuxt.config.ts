@@ -59,7 +59,10 @@ export default defineNuxtConfig({
       // Wins over X-Forwarded-* headers for canonical/og/sitemap/robots URLs
       // so a proxy hop that rewrites the proto can never downgrade them to
       // http://. Empty = fall back to forwarded headers.
-      siteUrl: process.env.NUXT_PUBLIC_SITE_URL || ''
+      siteUrl: process.env.NUXT_PUBLIC_SITE_URL || '',
+      // Build stamp (date-sha7) baked by CI via --build-arg BUILD_HASH;
+      // shown in the footer so the deployed build is identifiable at a glance.
+      buildHash: process.env.NUXT_PUBLIC_BUILD_HASH || ''
     },
     apiBaseUrl: process.env.NUXT_API_BASE_URL || 'http://app:8080/api/v1'
   }
