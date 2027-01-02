@@ -202,7 +202,7 @@ steps:
         curl -s "$BASE/stacks/$${STACK_ID}/file?endpointId=$${ENDPOINT_ID}" -H "$AUTH" | jq -r '.stackFileContent // .StackFileContent // empty' > /tmp/compose.yml
         grep -q '^services:' /tmp/compose.yml || cp deploy/stacks/forkmyfolio-prod.compose.yml /tmp/compose.yml
         grep -q '^services:' /tmp/compose.yml || { echo "ERROR: live and fallback compose unusable - aborting WITHOUT PUT"; exit 1; }
-        sed -i "s|(nemesisguy/forkmyfolio-backend-oss):[^ \"']*|\1:$${TAG}|g; s|(nemesisguy/forkmyfolio-frontend-oss):[^ \"']*|\1:$${TAG}|g; s|(nemesisguy/forkmyfolio-nuxt-oss):[^ \"']*|\1:$${TAG}|g; s|(nemesisguy/forkmyfolio-proxy-oss):[^ \"']*|\1:$${TAG}|g" /tmp/compose.yml
+        sed -i "s|nemesisguy/forkmyfolio-backend-oss:[^ \"']*|nemesisguy/forkmyfolio-backend-oss:$${TAG}|g; s|nemesisguy/forkmyfolio-frontend-oss:[^ \"']*|nemesisguy/forkmyfolio-frontend-oss:$${TAG}|g; s|nemesisguy/forkmyfolio-nuxt-oss:[^ \"']*|nemesisguy/forkmyfolio-nuxt-oss:$${TAG}|g; s|nemesisguy/forkmyfolio-proxy-oss:[^ \"']*|nemesisguy/forkmyfolio-proxy-oss:$${TAG}|g" /tmp/compose.yml
         for img in backend frontend nuxt proxy; do grep -q "nemesisguy/forkmyfolio-$${img}-oss:$${TAG}" /tmp/compose.yml || { echo "ERROR: prod pin missing for $$img - aborting WITHOUT PUT"; exit 1; }; done
         STACK_JSON=$$(curl -s "$BASE/stacks/$${STACK_ID}?endpointId=$${ENDPOINT_ID}" -H "$AUTH")
         ENV=$$(echo "$STACK_JSON" | jq -c '.Env // .env // []')
