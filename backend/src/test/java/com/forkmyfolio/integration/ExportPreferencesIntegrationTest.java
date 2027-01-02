@@ -270,39 +270,43 @@ public class ExportPreferencesIntegrationTest extends AbstractMySqlIntegrationTe
     // BRIEF mode
     // ------------------------------------------------------------------
 
+    // §27r: BRIEF (export.mode) now means SELECTION ONLY — featured
+    // shortlist (max 6, this seed is featured), every included item at
+    // FULL detail. The old trim behaviour (drop descriptions, cap
+    // bullets at 3) only applies when the owner explicitly configured
+    // presentation.brief.mode=BRIEF detail trimming.
     @Test
-    void briefMarkdown_omitsLongFormAndCapsBullets() throws Exception {
+    void briefMarkdown_featuredShortlistFullDetail() throws Exception {
         updateExportSettings(Map.of("export.mode", "BRIEF"));
 
         String md = downloadMarkdown(ownerJwt);
 
-        // Concise: long-form descriptions omitted, bullets capped at three
         assertThat(md).contains(experienceTitle);
-        assertThat(md).doesNotContain(experienceDescription);
+        assertThat(md).contains(experienceDescription);
         assertThat(md).contains(achievement1);
-        assertThat(md).doesNotContain(achievement4); // 4th achievement capped
+        assertThat(md).contains(achievement4);
         assertThat(md).contains(projectTitle);
-        assertThat(md).doesNotContain(projectDescription);
+        assertThat(md).contains(projectDescription);
         assertThat(md).contains(keyFeature1);
-        assertThat(md).doesNotContain(keyFeature5); // 5th feature capped
+        assertThat(md).contains(keyFeature5);
         assertThat(md).contains(qualificationName);
-        assertThat(md).doesNotContain(qualificationGrade); // grade omitted
-        // Summary text is user-authored — never truncated or rewritten
+        assertThat(md).contains(qualificationGrade);
         assertThat(md).contains("Summary of " + ownerSlug);
-        assertThat(md).contains(testimonialQuote); // testimonials still render (≤3)
+        assertThat(md).contains(testimonialQuote);
     }
 
     @Test
-    void briefPdf_omitsLongFormAndCapsBullets() throws Exception {
+    void briefPdf_featuredShortlistFullDetail() throws Exception {
         updateExportSettings(Map.of("export.mode", "BRIEF"));
 
         String pdfText = downloadPdfText(ownerJwt);
 
         assertThat(pdfText).contains(experienceTitle);
-        assertThat(pdfText).doesNotContain(experienceDescription);
-        assertThat(pdfText).doesNotContain(achievement4);
-        assertThat(pdfText).doesNotContain(projectDescription);
-        assertThat(pdfText).doesNotContain(keyFeature5);
+        assertThat(pdfText).contains(experienceDescription);
+        assertThat(pdfText).contains(achievement4);
+        assertThat(pdfText).contains(projectTitle);
+        assertThat(pdfText).contains(projectDescription);
+        assertThat(pdfText).contains(keyFeature5);
     }
 
     @Test
@@ -312,13 +316,13 @@ public class ExportPreferencesIntegrationTest extends AbstractMySqlIntegrationTe
         String md = downloadMarkdown(ownerJwt);
         String pdfText = downloadPdfText(ownerJwt);
 
-        // Same selection engine: both formats drop the same content
-        assertThat(md).doesNotContain(experienceDescription);
-        assertThat(pdfText).doesNotContain(experienceDescription);
-        assertThat(md).doesNotContain(projectDescription);
-        assertThat(pdfText).doesNotContain(projectDescription);
-        assertThat(md).doesNotContain(achievement4);
-        assertThat(pdfText).doesNotContain(achievement4);
+        // Same selection engine: both formats keep full detail (§27r)
+        assertThat(md).contains(experienceDescription);
+        assertThat(pdfText).contains(experienceDescription);
+        assertThat(md).contains(projectDescription);
+        assertThat(pdfText).contains(projectDescription);
+        assertThat(md).contains(achievement4);
+        assertThat(pdfText).contains(achievement4);
     }
 
     // ------------------------------------------------------------------

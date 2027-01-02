@@ -152,7 +152,10 @@ public class PresentationConfigServiceImpl implements PresentationConfigService 
         }
 
         Map<String, String> overrides = userOverrides(owner);
-        ExportMode fallback = target == PresentationFormat.BRIEF ? ExportMode.BRIEF : ExportMode.FULL;
+        // §27r: Brief FORMAT selects featured projects; it must NOT also
+        // trim their detail. Detail level stays FULL unless the owner
+        // explicitly configured presentation.brief.mode=BRIEF.
+        ExportMode fallback = ExportMode.FULL;
         String settingPrefix = "presentation." + target.name().toLowerCase(Locale.ROOT);
         String modeRaw = valueOrDefault(overrides.get(settingPrefix + ".mode"),
                 () -> settingRepository.findByName(settingPrefix + ".mode")

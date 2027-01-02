@@ -101,7 +101,7 @@ public class SettingServiceImpl implements SettingService {
         // formats. Seeded through the existing createSettingIfNotExists
         // convention (D4); the new Flyway migration owns DDL + data backfill
         // only. Empty template means "fall back to portfolio.pdf.template".
-        createSettingIfNotExists("presentation.brief.mode", "BRIEF", "Render mode of the BRIEF presentation format (FULL or BRIEF).");
+        createSettingIfNotExists("presentation.brief.mode", "FULL", "Detail level of the BRIEF presentation format: FULL shows featured projects in full; BRIEF additionally trims descriptions/bullets.");
         createSettingIfNotExists("presentation.full.mode", "FULL", "Render mode of the FULL presentation format (FULL or BRIEF).");
         createSettingIfNotExists("presentation.brief.pdf.template", "", "Optional PDF template override for BRIEF previews/exports; empty uses the selected portfolio template.");
         createSettingIfNotExists("presentation.full.pdf.template", "", "Optional PDF template override for FULL previews/exports; empty uses the selected portfolio template.");

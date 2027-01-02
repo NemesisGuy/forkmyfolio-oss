@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.8.23] - 2027-01-02
+
+### 🐛 Fixes
+
+- **Brief shows highlighted projects in FULL detail (§27r).** Brief
+  now means selection only (featured shortlist); the render-detail
+  trimming that dropped descriptions and capped bullets at three no
+  longer applies by default. The presentation.brief.mode detail
+  setting defaults to FULL (Flyway V24 migrates existing seeded rows;
+  explicit per-user BRIEF overrides still trim). Full CV unchanged.
+
 ## [1.4.8.22] - 2027-01-02
 
 ### ✨ Features

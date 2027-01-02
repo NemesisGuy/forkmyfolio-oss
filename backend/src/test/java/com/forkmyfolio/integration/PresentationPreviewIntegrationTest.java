@@ -173,8 +173,11 @@ public class PresentationPreviewIntegrationTest extends AbstractMySqlIntegration
         String fullText = pdfText(preview("/api/v1/me/presentation/preview/full"));
 
         // Brief: first six featured in display order, no plain projects.
+        // §27r: featured projects keep FULL detail (description included) —
+        // Brief selects WHICH projects, it must not trim them.
         for (int i = 1; i <= 6; i++) {
             assertThat(briefText).contains("BR27O Featured " + i);
+            assertThat(briefText).contains("BR27O Featured detail " + i);
         }
         assertThat(briefText).doesNotContain("BR27O Featured 7");
         assertThat(briefText).doesNotContain("BR27O Plain");
@@ -229,7 +232,7 @@ public class PresentationPreviewIntegrationTest extends AbstractMySqlIntegration
             Project proj = new Project();
             proj.setUser(owner);
             proj.setTitle("BR27O Featured " + i);
-            proj.setDescription("Featured project " + i);
+            proj.setDescription("BR27O Featured detail " + i);
             proj.setVisible(true);
             proj.setDisplayOrder(i);
             proj.setFeatured(true);

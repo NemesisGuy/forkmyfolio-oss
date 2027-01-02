@@ -68,9 +68,9 @@
                   <label class="form-check-label" for="mode-brief">
                     <strong>Brief Resume</strong>
                     <p class="form-text text-muted mt-0">
-                      A concise CV: long descriptions are left out and achievement/feature
-                      lists are trimmed to the top three. Your text is never rewritten —
-                      only shortened by omission.
+                      Your short highlighted version: featured projects only (max 6),
+                      shown in full detail, with a “See more projects” link to the rest.
+                      Use the Brief CV tab in Presentation to fine-tune per item.
                     </p>
                   </label>
                 </div>
@@ -120,9 +120,9 @@
                     <strong>Brief CV</strong>
                     <p class="form-text text-muted mt-0">
                       Visitors download the short version: your featured projects
-                      (max 6) in Brief render mode, with a “See more projects”
-                      link to the rest. Content stays public-only — hidden items
-                      are never included.
+                      (max 6) shown in full, with a “See more projects” link to
+                      the rest. Content stays public-only — hidden items are
+                      never included.
                     </p>
                   </label>
                 </div>
